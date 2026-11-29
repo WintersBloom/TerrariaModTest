@@ -19,7 +19,7 @@ namespace OurMod.Content.NPCs.Bosses
         {
             NPC.width=160;
             NPC.height=160;
-            NPC.damage=50;
+            NPC.damage=70;
             NPC.defense=30;
             NPC.lifeMax=78888;
             NPC.HitSound=SoundID.NPCHit1;           //受击音效，这个之后再调
@@ -60,7 +60,7 @@ namespace OurMod.Content.NPCs.Bosses
             //这里先写把限速值、距离与方向（单位向量）的获取写了，后面函数会重复使用
             Distance=Vector2.Distance(NPC.Center,target.Center);
             Direction=Vector2.Normalize(target.Center-NPC.Center);
-            MaxSpeed=(NPC.ai[1]==1)?16f:20f;
+            MaxSpeed=(NPC.ai[1]==1)?14f:16f;
             Acceleration=(NPC.ai[1]==1)?0.2f:0.3f;
             //脱战：
             if (despawn_bool()){
@@ -87,7 +87,7 @@ namespace OurMod.Content.NPCs.Bosses
                     NPC.rotation-=0.1f;     //顺时针自转
                     NPC.ai[0]++;
                     if(NPC.ai[0]%72==0){shoot_star();}           //发射星星弹幕（每1.2s）
-                    if(Vector2.Distance(NPC.Center,target.Center)<480 || Vector2.Distance(NPC.Center,target.Center)>800){
+                    if(Vector2.Distance(NPC.Center,target.Center)<320 || Vector2.Distance(NPC.Center,target.Center)>640){
                         keep_distance();    //保持距离
                     }else{
                         diagonally_up();    //保持斜向上位置
@@ -124,15 +124,15 @@ namespace OurMod.Content.NPCs.Bosses
                     NPC.rotation-=0.1f;                  
                     NPC.ai[0]++;
                     if(NPC.ai[0]%48==0){shoot_star();}           //发射星星弹幕（每0.8s）
-                    if(Vector2.Distance(NPC.Center,target.Center)<480 || Vector2.Distance(NPC.Center,target.Center)>800){
+                    if(Vector2.Distance(NPC.Center,target.Center)<320 || Vector2.Distance(NPC.Center,target.Center)>640){
                         keep_distance();        //保持距离
                     }else{
-                        revolution(0.04f);      //公转
+                        revolution(0.035f, 480f);      //公转
                     }
                     if(NPC.ai[0]%180==0f){
                         int RandNum=Main.rand.Next(100);
                         if(RandNum<35){
-                            NPC.ai[2]=1;    //冲撞rush(3,12,32)
+                            NPC.ai[2]=1;    //冲撞rush(3,12,24)
                             NPC.ai[0]=0f;
                         }else if(RandNum<75){
                             NPC.ai[2]=3;    //留下星星place_star()
@@ -167,8 +167,8 @@ namespace OurMod.Content.NPCs.Bosses
                 }
             //————————————————下列是执行特殊行为的判断————————————————
             }else if(NPC.ai[2]==1){
-                if(NPC.ai[1]==1) rush(2,18,24);
-                else rush(3,12,32);
+                if(NPC.ai[1]==1) rush(2,18,20);
+                else rush(3,12,24);     //原本设的32速度太快了基本没法躲，削一下，顺带也降低一下一阶段难度（其实难躲的原因还有个就是前摇不明显，也没音效）
             }else if(NPC.ai[2]==2){
                 chase();
             }else if(NPC.ai[2]==3){
@@ -192,13 +192,13 @@ namespace OurMod.Content.NPCs.Bosses
 
         //————————————————函数部分就放到最后————————————————
         private bool despawn_bool(){
-            if(!NPC.HasValidTarget){
+            if(!target.active){
                 NPC.localAI[1]++;
                 if(NPC.localAI[1]>=120){
                     NPC.localAI[1]=0;
                     return true;
                 }else return false;
-            }else if(Vector2.Distance(NPC.Center,target.Center)>2560){
+            }else if(Vector2.Distance(NPC.Center,target.Center)>1960){
                 NPC.localAI[1]++;
                 if(NPC.localAI[1]>=240){
                     NPC.localAI[1]=0;
@@ -210,7 +210,7 @@ namespace OurMod.Content.NPCs.Bosses
             }
         }
         private void keep_distance(){
-            Vector2 RealDirection=(Distance>800)?Direction:-Direction;  //调用函数前就判断了距离如果不大于800则必定小于480，因此能直接用三元运算符判定
+            Vector2 RealDirection=(Distance>640)?Direction:-Direction;  //调用函数前就判断了距离如果不大于800则必定小于480，因此能直接用三元运算符判定
             NPC.velocity+=RealDirection*Acceleration;
             if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
         }
@@ -226,7 +226,7 @@ namespace OurMod.Content.NPCs.Bosses
                 NPC.Center,     //初始位置
                 Direction*32f,      //速度（矢量）
                 ModContent.ProjectileType<StarBossStar>(),
-                50,    //伤害（不知道会不会随难度变化）
+                40,    //伤害（不知道会不会随难度变化）
                 2f,     //击退力
                 Main.myPlayer   //弹幕的所有者，代表“哪个客户端拥有这个弹幕”。Main.myPlayer在当前客户端始终指向本地玩家（便于单人测试，但多人游戏可能需要更改）
             );
@@ -268,18 +268,18 @@ namespace OurMod.Content.NPCs.Bosses
                 NPC.localAI[0]=0f;
             }
         }
-        private void revolution(float AngularVelocity){
+        private void revolution(float AngularVelocity, float RevolutionRadius){
             float TempAngle=(float)Math.Atan2(NPC.Center.Y-target.Center.Y,NPC.Center.X-target.Center.X);    //通过反正切函数计算当前角度
-            Vector2 TargetPosition=target.Center+new Vector2((float)Math.Cos(TempAngle-AngularVelocity), (float)Math.Sin(TempAngle-AngularVelocity))*560f;    //确立目标点；Math函数生成的三角函数值是double类型因此需要float转化
+            Vector2 TargetPosition=target.Center+new Vector2((float)Math.Cos(TempAngle-AngularVelocity), (float)Math.Sin(TempAngle-AngularVelocity))*RevolutionRadius;    //确立目标点；Math函数生成的三角函数值是double类型因此需要float转化
             Vector2 TempDirection=Vector2.Normalize(TargetPosition-NPC.Center);     //方向（单位向量）
-            NPC.velocity=TempDirection*AngularVelocity*560;     //不要加速度了直接设速度，限速也跟着不需要了
+            NPC.velocity=TempDirection*AngularVelocity*RevolutionRadius;     //不要加速度了直接设速度，限速也跟着不需要了（虽然这可能导致玩家使用混沌杖之类的时候锐角拐弯）（距离调近了点，之前太远了）
         }
         private int[] star_indice=new int[7];   //自定义跨帧保存数组，用于储存play_star函数中放置的七颗星星的位置
         private Vector2 star_direction;     //用于储存每颗星星锁定的方向
         private void place_star(){
             NPC.ai[0]++;
             if(NPC.ai[0]<=136){
-                revolution(0.2f);
+                revolution(0.1f,560f);
                 if(NPC.ai[0]%19==0){
                     star_indice[(int)(NPC.ai[0]/19)-1]=Projectile.NewProjectile(     //Projectile.NewProjectile()函数返回的是弹幕索引（整数）
                         NPC.GetSource_FromAI(),
@@ -299,7 +299,7 @@ namespace OurMod.Content.NPCs.Bosses
                 foreach (int idx in star_indice){
                     Projectile p=Main.projectile[idx];        //Main.projectile储存的所有弹幕，这里导入索引就是刚才储存的星星弹幕
                     if (p.active && p.type==ModContent.ProjectileType<StarBossStar>()){     //验证弹幕是否仍有效
-                        p.damage=50;
+                        p.damage=40;
                         star_direction=Vector2.Normalize(target.Center-p.Center);
                         p.velocity=star_direction*32f;
                     }
@@ -334,7 +334,7 @@ namespace OurMod.Content.NPCs.Bosses
                     NPC.Center,
                     StarDirection*10f,
                     ModContent.ProjectileType<StarBossStar>(),
-                    70,    //伤害（不知道会不会随难度变化）
+                    60,    //伤害（会随难度变化，但数值不太对）
                     2f,     //击退力
                     Main.myPlayer
                 );
@@ -349,5 +349,10 @@ namespace OurMod.Content.NPCs.Bosses
     1.优化数值、动画、音效等；
     2.是否执行特殊行动的判定没有判断范围内是否有索敌，应改成索敌超出范围就仅能追击（即仅执行keep_distance()）（修改思路：各行为和计时器前面加个if判定就行了，否就只执行距离函数，是就正常执行）；
     3.添加免疫的负面效果；
-    4.其他看注释咯（。
+    4.place_star()记得加预警线（现在玩下来感觉能不能躲真就纯运气）；
+    5.本体伤害太低（这个已改），弹幕伤害太高（弹幕伤害与实际设置的完全不符，需要查明）（星星弹幕伤害问题也暂时没查明，先改数值测了）；
+    6.其他看注释咯（。
+测试发现bug：
+    1.上面第5条（星星弹幕伤害问题）；
+    2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））；
 */
