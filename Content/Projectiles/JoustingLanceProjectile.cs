@@ -18,7 +18,7 @@ namespace OurMod.Content.Projectiles
 		/// <summary>枪尖最大前伸距离（像素）。</summary>
 		private const float MaxReach = 96f;
 
-		public override string Texture => "One/Content/Items/example/JoustingLanceProjectile";
+		public override string Texture => "OurMod/Content/Projectiles/JoustingLanceProjectile";
 
 		private int Extend => (int)Projectile.ai[0];
 

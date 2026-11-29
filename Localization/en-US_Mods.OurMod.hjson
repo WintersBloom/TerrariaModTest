@@ -18,6 +18,11 @@ Items: {
 		DisplayName: Jousting Lance
 		Tooltip: ""
 	}
+
+	StarBossSummon: {
+		DisplayName: Star Boss Summon
+		Tooltip: ""
+	}
 }
 
 Buffs: {
@@ -31,4 +36,7 @@ Projectiles: {
 	OurSwordBeam.DisplayName: Our Sword Beam
 	RadianceLightBall.DisplayName: Radiance's Lighting Ball
 	JoustingLanceProjectile.DisplayName: Jousting Lance Projectile
+	StarBossStar.DisplayName: Star Boss Star
 }
+
+NPCs.StarBoss.DisplayName: Star Boss

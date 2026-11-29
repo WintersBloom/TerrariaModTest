@@ -1,0 +1,353 @@
+﻿using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.GameContent.Bestiary;    //生物图鉴相关
+using Terraria.ID;
+using Terraria.ModLoader;
+using System;
+using OurMod.Content.Projectiles;
+
+namespace OurMod.Content.NPCs.Bosses
+{
+    [AutoloadBossHead]  //自动加载血条
+    public class StarBoss : ModNPC
+    {
+        public override void SetStaticDefaults()
+        {
+            Main.npcFrameCount[Type] = 1;       //Boss动画，后面数字为绘制的总帧数
+        }
+        public override void SetDefaults()
+        {
+            NPC.width=160;
+            NPC.height=160;
+            NPC.damage=50;
+            NPC.defense=30;
+            NPC.lifeMax=78888;
+            NPC.HitSound=SoundID.NPCHit1;           //受击音效，这个之后再调
+            NPC.DeathSound = SoundID.NPCDeath1;     //死亡音效，同上
+            NPC.value = Item.buyPrice(gold: 10);    //掉落物的价值(虽然BOSS不掉钱，但某些地方可能提供参考)
+            NPC.knockBackResist = 0f;       //不吃击退
+            NPC.boss = true;
+            NPC.noGravity = true;           //无视重力
+            NPC.noTileCollide = true;       //无视墙体
+            NPC.aiStyle = -1;         // -1 表示不使用任何原版 AI，全部由我们手写
+            Music = MusicID.Boss1;      //设置BOSS战音乐，之后再选
+        }
+        
+        private Player target;
+        private float Distance;
+        private Vector2 Direction;
+        private float MaxSpeed;
+        private float Acceleration;
+
+        public override void AI()
+        {
+            /*
+            各ai数组（不随帧刷新的全局变量）预设记录值：
+                ai[0]——计时器（结合速度亦可记距离）
+                ai[1]——阶段判定
+                ai[2]——行为状态判定
+                ai[3]——锁定的玩家（因为是单人测试，这个暂时可以不用，但得留着）
+                xai[4]——计时器2（可能需要用到）（弃置，因为根本不存在这个元素，ai和localAI的容量上限都只有4（索引0~3））（这个只能再往后扩展loacalAI[2]来替代了）
+                localAI[0]——计数器（可能需要用到）
+                localAI[1]——单独用于函数12的计时，计算脱战时间
+                localAI[2]——计时器2（替代原本预设的错误ai[4]）
+                localAI[3]——单独用于记录是否执行过disappear_appear
+            */
+
+            //索敌：
+			NPC.TargetClosest(false);       // TargetClosest 会把最近的玩家写入 NPC.target；参数 false 表示不要让它自动转身
+            target=Main.player[NPC.target];
+            //这里先写把限速值、距离与方向（单位向量）的获取写了，后面函数会重复使用
+            Distance=Vector2.Distance(NPC.Center,target.Center);
+            Direction=Vector2.Normalize(target.Center-NPC.Center);
+            MaxSpeed=(NPC.ai[1]==1)?16f:20f;
+            Acceleration=(NPC.ai[1]==1)?0.2f:0.3f;
+            //脱战：
+            if (despawn_bool()){
+                NPC.velocity = Vector2.Lerp(NPC.velocity, new Vector2(20f, -20f), 0.15f);	    //以15%加速度（每帧靠拢15%，指数而非线性下降）将速度更改为右20、上20
+			    NPC.EncourageDespawn(30);       //60帧后删除实体
+                //退场提示暂时没写，之后再补
+            }
+            //阶段判定（以60%、15%血量为分界线判断阶段，转阶段分别设为1.5、2.5）：
+            if(NPC.ai[1]<1) NPC.ai[1]=1f;     //初始化进入一阶段
+            if(NPC.ai[2]==0f){    //常态判断阶段，这样就可以在不打断特殊行为的情况下重置计时器了
+                if(NPC.ai[1]!=1.5f && NPC.ai[1]!=2.5f){
+                    float phase=NPC.life>NPC.lifeMax*0.6f? 1f :(NPC.life>NPC.lifeMax*0.15f? 2f : 3f );
+                    if(NPC.ai[1]==phase-1){    //防止阶段回溯和转阶段的判定错误（虽然这怪本来也没有回血机制）
+                        NPC.ai[1]=phase-0.5f;
+                        NPC.ai[0]=0f;    //转阶段重置计时器
+                    }
+                }
+            }
+
+            //————————————————常态的行为逻辑————————————————
+            if(NPC.ai[2]==0f){
+                //阶段一：
+                if(NPC.ai[1]==1f){
+                    NPC.rotation-=0.1f;     //顺时针自转
+                    NPC.ai[0]++;
+                    if(NPC.ai[0]%72==0){shoot_star();}           //发射星星弹幕（每1.2s）
+                    if(Vector2.Distance(NPC.Center,target.Center)<480 || Vector2.Distance(NPC.Center,target.Center)>800){
+                        keep_distance();    //保持距离
+                    }else{
+                        diagonally_up();    //保持斜向上位置
+                    }
+                    //每3s判断一次是否进入特殊行为：
+                    if(NPC.ai[0]%180==0f){
+                        int RandNum=Main.rand.Next(100);    //生成0~99随机数
+                        if(RandNum<50){
+                            NPC.ai[2]=1f;    //行为状态改成冲撞rush(2,18,24)
+                            NPC.ai[0]=0f;    //计时器重置
+                        }else if(RandNum<80){
+                            NPC.ai[2]=2f;    //旋转追击玩家chase()
+                            NPC.ai[0]=0f;
+                        }
+                    }
+                //转阶段1.5：
+                }else if(NPC.ai[1]==1.5f){
+                    if(NPC.velocity.Length()>0.2){
+                        NPC.velocity-=Vector2.Normalize(NPC.velocity)*0.2f;
+                        NPC.ai[0]=0f;
+                    }else if(NPC.velocity.Length()>0){
+                        NPC.velocity=Vector2.Zero;
+                        NPC.ai[0]=0f;
+                    }else{
+                        if(NPC.ai[0]<30){
+                            NPC.ai[0]++;
+                        }else{
+                            NPC.ai[0]=0f;
+                            NPC.ai[1]=2;
+                        }
+                    }
+                //阶段二：
+                }else if(NPC.ai[1]==2f){
+                    NPC.rotation-=0.1f;                  
+                    NPC.ai[0]++;
+                    if(NPC.ai[0]%48==0){shoot_star();}           //发射星星弹幕（每0.8s）
+                    if(Vector2.Distance(NPC.Center,target.Center)<480 || Vector2.Distance(NPC.Center,target.Center)>800){
+                        keep_distance();        //保持距离
+                    }else{
+                        revolution(0.04f);      //公转
+                    }
+                    if(NPC.ai[0]%180==0f){
+                        int RandNum=Main.rand.Next(100);
+                        if(RandNum<35){
+                            NPC.ai[2]=1;    //冲撞rush(3,12,32)
+                            NPC.ai[0]=0f;
+                        }else if(RandNum<75){
+                            NPC.ai[2]=3;    //留下星星place_star()
+                            NPC.ai[0]=0f;
+                        }
+                    }
+                //转阶段2.5：
+                }else if(NPC.ai[1]==2.5f){
+                    NPC.dontTakeDamage=true;    //添加无敌
+                    NPC.velocity=Vector2.Zero;     //速度清零
+                    if(NPC.localAI[3]==0){
+                        NPC.ai[2]=4;    //渐隐渐显disappear_appear()，用localAI[3]来记录是否执行过
+                    }
+                    else{
+                        NPC.ai[0]++;
+                        if(NPC.ai[0]<=30f){
+                            NPC.rotation+=NPC.ai[0]/1000f;
+                        }else{
+                            NPC.ai[1]=3f;
+                            NPC.ai[0]=0f;
+                            NPC.localAI[0]=0f;
+                            NPC.dontTakeDamage=false;   //移除无敌
+                        }
+                    }
+                //三阶段：
+                }else if(NPC.ai[1]==3f){
+                    NPC.ai[0]++;
+                    NPC.rotation+=0.04f;
+                    if(NPC.ai[0]%6==0f){
+                        shoot_star_4(NPC.ai[0]*0.03f+0.45f);   //每6帧发射一轮星星弹幕
+                    }
+                }
+            //————————————————下列是执行特殊行为的判断————————————————
+            }else if(NPC.ai[2]==1){
+                if(NPC.ai[1]==1) rush(2,18,24);
+                else rush(3,12,32);
+            }else if(NPC.ai[2]==2){
+                chase();
+            }else if(NPC.ai[2]==3){
+                place_star();
+            }else if(NPC.ai[2]==4){
+                disappear_appear();
+            }else NPC.ai[2]=0;      //虽然应该是不会出现NPC.ai[2]变成别的值的情况吧，单纯强迫症犯了再写个尾巴，顺带防一下
+        }
+
+        public override void SetBestiary(BestiaryDatabase database, BestiaryEntry bestiaryEntry)
+        {
+            // 设置怪物图鉴的分类（比如是 Boss 还是普通怪）
+            bestiaryEntry.Info.AddRange(new IBestiaryInfoElement[] {
+                BestiaryDatabaseNPCsPopulator.CommonTags.SpawnConditions.Biomes.Surface, // 在地表和洞穴出现（只是图鉴里这样写），最后的"Surface"决定环境，若要多环境需要把这行都再写一遍
+            });
+        }
+        public override void OnKill()
+        {
+            //死亡行为（掉落物、提示等），这个暂时不写，应该没什么影响（。（系统好像有默认自带的被打败提示）
+        }
+
+        //————————————————函数部分就放到最后————————————————
+        private bool despawn_bool(){
+            if(!NPC.HasValidTarget){
+                NPC.localAI[1]++;
+                if(NPC.localAI[1]>=120){
+                    NPC.localAI[1]=0;
+                    return true;
+                }else return false;
+            }else if(Vector2.Distance(NPC.Center,target.Center)>2560){
+                NPC.localAI[1]++;
+                if(NPC.localAI[1]>=240){
+                    NPC.localAI[1]=0;
+                    return true;
+                }else return false;
+            }else{
+                NPC.localAI[1]=1;
+                return false;
+            }
+        }
+        private void keep_distance(){
+            Vector2 RealDirection=(Distance>800)?Direction:-Direction;  //调用函数前就判断了距离如果不大于800则必定小于480，因此能直接用三元运算符判定
+            NPC.velocity+=RealDirection*Acceleration;
+            if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
+        }
+        private void diagonally_up(){
+            Vector2 TargetPosition=target.Center+new Vector2(((NPC.Center.X > target.Center.X)?640f:-640f)*0.7071f,-640f*0.7071f);     //判断左右，然后设定目标点位置
+            Vector2 TempDirection=Vector2.Normalize(TargetPosition-NPC.Center);     //方向（单位向量）
+            NPC.velocity=TempDirection*Acceleration;
+            if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
+        }
+        private void shoot_star(){
+            Projectile.NewProjectile(
+                NPC.GetSource_FromAI(),     //弹幕生成来源
+                NPC.Center,     //初始位置
+                Direction*32f,      //速度（矢量）
+                ModContent.ProjectileType<StarBossStar>(),
+                50,    //伤害（不知道会不会随难度变化）
+                2f,     //击退力
+                Main.myPlayer   //弹幕的所有者，代表“哪个客户端拥有这个弹幕”。Main.myPlayer在当前客户端始终指向本地玩家（便于单人测试，但多人游戏可能需要更改）
+            );
+        }
+        private Vector2 RushDirection;      //用于储存冲撞的方向
+        private void rush(int times, float DelayTime, float RushVelocity){
+            NPC.ai[0]++;
+            NPC.rotation-=0.2f;
+            if(NPC.localAI[0]<times){
+                if(NPC.ai[0]%DelayTime==0){
+                    if(NPC.localAI[2]==0) RushDirection=Direction;     //确定冲撞仿写
+                    NPC.velocity=RushDirection*RushVelocity;
+                    NPC.ai[0]--;    //与最初的++平衡，停止计时，这样就可以只用于计算前摇的时间
+                    NPC.localAI[2]++;
+                    if(NPC.localAI[2]*RushVelocity>=960){
+                        NPC.ai[0]++;    //ai[0]继续走动，跳出高速冲撞过程
+                        NPC.localAI[2]=0;    //localAI[2]用来计算单次冲撞的距离，每次冲撞结束重置
+                        NPC.localAI[0]++;
+                        NPC.velocity=Vector2.Zero;
+                    }
+                }
+            }else{
+                NPC.ai[0]=0f;    //重置计时器
+                NPC.ai[2]=0;    //重置行为状态为常态
+                NPC.localAI[0]=0;
+                NPC.localAI[2]=0;
+            }
+        }
+        private void chase(){
+            NPC.rotation-=0.3f;
+            if(NPC.ai[0]==0) NPC.localAI[0]=Main.rand.Next(300,481);   //先随机数决定旋转用时，本地AI数组储存
+            if(NPC.ai[0]<NPC.localAI[0]){
+                NPC.ai[0]++;
+                NPC.velocity+=Direction*Acceleration*3;   //这个追赶应该在中心重合前减速的，现在这样很可能会直接略过玩家。不过只是个测试版，现在先不管，细节之后再慢慢修正吧  //测试发现BOSS转向太慢了，这个行为对玩家根本没威胁，于是加速度提高至三倍
+                if(NPC.velocity.Length()>14) NPC.velocity=Vector2.Normalize(NPC.velocity)*14;
+            }else{
+                NPC.ai[2]=0f;
+                NPC.ai[0]=0f;
+                NPC.localAI[0]=0f;
+            }
+        }
+        private void revolution(float AngularVelocity){
+            float TempAngle=(float)Math.Atan2(NPC.Center.Y-target.Center.Y,NPC.Center.X-target.Center.X);    //通过反正切函数计算当前角度
+            Vector2 TargetPosition=target.Center+new Vector2((float)Math.Cos(TempAngle-AngularVelocity), (float)Math.Sin(TempAngle-AngularVelocity))*560f;    //确立目标点；Math函数生成的三角函数值是double类型因此需要float转化
+            Vector2 TempDirection=Vector2.Normalize(TargetPosition-NPC.Center);     //方向（单位向量）
+            NPC.velocity=TempDirection*AngularVelocity*560;     //不要加速度了直接设速度，限速也跟着不需要了
+        }
+        private int[] star_indice=new int[7];   //自定义跨帧保存数组，用于储存play_star函数中放置的七颗星星的位置
+        private Vector2 star_direction;     //用于储存每颗星星锁定的方向
+        private void place_star(){
+            NPC.ai[0]++;
+            if(NPC.ai[0]<=136){
+                revolution(0.2f);
+                if(NPC.ai[0]%19==0){
+                    star_indice[(int)(NPC.ai[0]/19)-1]=Projectile.NewProjectile(     //Projectile.NewProjectile()函数返回的是弹幕索引（整数）
+                        NPC.GetSource_FromAI(),
+                        NPC.Center,
+                        Vector2.Zero,   //0速度
+                        ModContent.ProjectileType<StarBossStar>(),
+                        0,
+                        0f,
+                        Main.myPlayer
+                    );
+                }
+            }else if(NPC.ai[0]<=141){
+                NPC.velocity=Direction*8;   //BOSS本体略微远离
+            }else if(NPC.ai[0]<=150){
+                NPC.velocity=Vector2.Zero;      //BOSS本体短时间不动
+            }else{
+                foreach (int idx in star_indice){
+                    Projectile p=Main.projectile[idx];        //Main.projectile储存的所有弹幕，这里导入索引就是刚才储存的星星弹幕
+                    if (p.active && p.type==ModContent.ProjectileType<StarBossStar>()){     //验证弹幕是否仍有效
+                        p.damage=50;
+                        star_direction=Vector2.Normalize(target.Center-p.Center);
+                        p.velocity=star_direction*32f;
+                    }
+                }
+                NPC.ai[0]=0f;
+                NPC.ai[2]=0f;
+                Array.Clear(star_indice, 0, star_indice.Length);  //把保留的弹幕索引均设为0，参数分别表示：目标数组，目标值，设置前多少位（这里用数组长度就是全部）
+            }
+        }
+        private void disappear_appear(){
+            NPC.ai[0]++;
+            if(NPC.ai[0]<=51){
+                NPC.alpha+=5;      //alpha为透明度，最大为5*51=255，每帧改动5，刚好渐隐和渐显过程就是102帧（不过中间有1帧拿去改位置和角度了，就103帧）
+            }
+            else if(NPC.ai[0]==52){
+                NPC.Center=target.Center + new Vector2(0f,-480f);
+                NPC.rotation=0;
+            }else if(NPC.ai[0]<=103){
+                NPC.alpha-=5;
+            }else{
+                NPC.ai[2]=0;        //回到转阶段
+                NPC.localAI[3]=1;       //记录已使用过该函数，防止重复消失出现
+                NPC.ai[0]=0f;
+            }
+        }
+        private void shoot_star_4(float BossAngle){
+            float[] BaseAngle=new float[]{1*MathHelper.PiOver4,3*MathHelper.PiOver4,5*MathHelper.PiOver4,7*MathHelper.PiOver4};    //四个弹幕相对BOSS的角度
+            foreach (float i in BaseAngle){
+                Vector2 StarDirection=new Vector2((float)Math.Cos(i+BossAngle), (float)Math.Sin(i+BossAngle));      //确定弹幕方向（单位向量）
+                Projectile.NewProjectile(
+                    NPC.GetSource_FromAI(),
+                    NPC.Center,
+                    StarDirection*10f,
+                    ModContent.ProjectileType<StarBossStar>(),
+                    70,    //伤害（不知道会不会随难度变化）
+                    2f,     //击退力
+                    Main.myPlayer
+                );
+            }
+        }
+    }
+}
+
+
+/*
+后续更新建议：
+    1.优化数值、动画、音效等；
+    2.是否执行特殊行动的判定没有判断范围内是否有索敌，应改成索敌超出范围就仅能追击（即仅执行keep_distance()）（修改思路：各行为和计时器前面加个if判定就行了，否就只执行距离函数，是就正常执行）；
+    3.添加免疫的负面效果；
+    4.其他看注释咯（。
+*/

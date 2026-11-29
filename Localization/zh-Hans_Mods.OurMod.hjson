@@ -15,8 +15,13 @@ Items: {
 	}
 
 	JoustingLance: {
-		// DisplayName: Jousting Lance
-		// Tooltip: ""
+		DisplayName: 骑枪
+		Tooltip: AI写的BUG版
+	}
+
+	StarBossSummon: {
+		DisplayName: 星星BOSS召唤物
+		Tooltip: 这会招来天外飞星
 	}
 }
 
@@ -30,5 +35,8 @@ Buffs: {
 Projectiles: {
 	OurSwordBeam.DisplayName: 我们的剑气
 	RadianceLightBall.DisplayName: 辐光的光球
-	// JoustingLanceProjectile.DisplayName: Jousting Lance Projectile
+	JoustingLanceProjectile.DisplayName: 骑枪的弹幕
+	StarBossStar.DisplayName: 大星星的小星星
 }
+
+NPCs.StarBoss.DisplayName: 超级大星星星星
