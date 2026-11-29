@@ -91,16 +91,16 @@ namespace OurMod.Content.NPCs.Bosses
                         keep_distance();    //保持距离
                     }else{
                         diagonally_up();    //保持斜向上位置
-                    }
-                    //每3s判断一次是否进入特殊行为：
-                    if(NPC.ai[0]%180==0f){
-                        int RandNum=Main.rand.Next(100);    //生成0~99随机数
-                        if(RandNum<50){
-                            NPC.ai[2]=1f;    //行为状态改成冲撞rush(2,18,24)
-                            NPC.ai[0]=0f;    //计时器重置
-                        }else if(RandNum<80){
-                            NPC.ai[2]=2f;    //旋转追击玩家chase()
-                            NPC.ai[0]=0f;
+                        //每3s判断一次是否进入特殊行为：
+                        if(NPC.ai[0]%180==0f){
+                            int RandNum=Main.rand.Next(100);    //生成0~99随机数
+                            if(RandNum<50){
+                                NPC.ai[2]=1f;    //行为状态改成冲撞rush(2,18,24)
+                                NPC.ai[0]=0f;    //计时器重置
+                            }else if(RandNum<80){
+                                NPC.ai[2]=2f;    //旋转追击玩家chase()
+                                NPC.ai[0]=0f;
+                            }
                         }
                     }
                 //转阶段1.5：
@@ -121,22 +121,22 @@ namespace OurMod.Content.NPCs.Bosses
                     }
                 //阶段二：
                 }else if(NPC.ai[1]==2f){
-                    NPC.rotation-=0.1f;                  
+                    NPC.rotation-=0.1f;
                     NPC.ai[0]++;
                     if(NPC.ai[0]%48==0){shoot_star();}           //发射星星弹幕（每0.8s）
                     if(Vector2.Distance(NPC.Center,target.Center)<320 || Vector2.Distance(NPC.Center,target.Center)>640){
                         keep_distance();        //保持距离
                     }else{
                         revolution(0.035f, 480f);      //公转
-                    }
-                    if(NPC.ai[0]%180==0f){
-                        int RandNum=Main.rand.Next(100);
-                        if(RandNum<35){
-                            NPC.ai[2]=1;    //冲撞rush(3,12,24)
-                            NPC.ai[0]=0f;
-                        }else if(RandNum<75){
-                            NPC.ai[2]=3;    //留下星星place_star()
-                            NPC.ai[0]=0f;
+                        if(NPC.ai[0]%180==0f){
+                            int RandNum=Main.rand.Next(100);
+                            if(RandNum<35){
+                                NPC.ai[2]=1;    //冲撞rush(3,12,24)
+                                NPC.ai[0]=0f;
+                            }else if(RandNum<75){
+                                NPC.ai[2]=3;    //留下星星place_star()
+                                NPC.ai[0]=0f;
+                            }
                         }
                     }
                 //转阶段2.5：
@@ -192,7 +192,7 @@ namespace OurMod.Content.NPCs.Bosses
 
         //————————————————函数部分就放到最后————————————————
         private bool despawn_bool(){
-            if(!target.active){
+            if(!target.active || target.dead){
                 NPC.localAI[1]++;
                 if(NPC.localAI[1]>=120){
                     NPC.localAI[1]=0;
@@ -205,7 +205,7 @@ namespace OurMod.Content.NPCs.Bosses
                     return true;
                 }else return false;
             }else{
-                NPC.localAI[1]=1;
+                NPC.localAI[1]=0;
                 return false;
             }
         }
@@ -354,5 +354,6 @@ namespace OurMod.Content.NPCs.Bosses
     6.其他看注释咯（。
 测试发现bug：
     1.上面第5条（星星弹幕伤害问题）；
-    2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））；
+    2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（一阶段追不上天界星盘，但感觉速度也不是限制在14）；
+    3.玩家死亡不脱战，只有距离判定的脱战有效
 */
