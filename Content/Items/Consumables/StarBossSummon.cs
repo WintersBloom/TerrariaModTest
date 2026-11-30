@@ -21,13 +21,28 @@ namespace OurMod.Content.Items.Consumables
 
         public override bool? UseItem(Player player)
         {
-            if (Main.netMode != NetmodeID.MultiplayerClient)        //禁止在多人模式下的客户端生成（放置服务端客户端不同步产生bug）
+            NPC Temp;
+            NPC Temp_2=null;
+            for(int i = 0; i < Main.maxNPCs; i++)
             {
-                //暂时没弄懂这个“SpawnOnPlayer”的生成逻辑，测下来好像就是原本BOSS一样的召唤生成逻辑
-                NPC.SpawnOnPlayer(player.whoAmI, ModContent.NPCType<Content.NPCs.Bosses.StarBoss>());
+                Temp=Main.npc[i];
+                if(Temp.active && Temp.type == ModContent.NPCType<Content.NPCs.Bosses.StarBoss>()) Temp_2=Temp;
             }
-            Main.NewText("StarBoss出现了！",new Color(255, 175, 0));     //生成时的文字提示
-            return true;    //返回true值代表使用成功，然后消耗召唤物
+            if(Temp_2==null)
+            //上面是判断是否存在存活的目标BOSS，防止重复召唤
+            {
+                if (Main.netMode != NetmodeID.MultiplayerClient)        //禁止在多人模式下的客户端生成（放置服务端客户端不同步产生bug）
+                {
+                    //暂时没弄懂这个“SpawnOnPlayer”的生成逻辑，测下来好像就是原本BOSS一样的召唤生成逻辑
+                    NPC.SpawnOnPlayer(player.whoAmI, ModContent.NPCType<Content.NPCs.Bosses.StarBoss>());
+                }
+                Main.NewText("StarBoss出现了！",new Color(255, 175, 0));     //生成时的文字提示
+                return true;    //返回true值代表使用成功，然后消耗召唤物
+            }
+            else
+            {
+                return false;
+            }
         }
 
         public override void AddRecipes()

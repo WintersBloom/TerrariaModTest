@@ -19,7 +19,7 @@ namespace OurMod.Content.NPCs.Bosses
         {
             NPC.width=160;
             NPC.height=160;
-            NPC.damage=70;
+            NPC.damage=80;
             NPC.defense=30;
             NPC.lifeMax=78888;
             NPC.HitSound=SoundID.NPCHit1;           //受击音效，这个之后再调
@@ -356,4 +356,5 @@ namespace OurMod.Content.NPCs.Bosses
     1.上面第5条（星星弹幕伤害问题）；
     2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（一阶段追不上天界星盘，但感觉速度也不是限制在14）；
     3.玩家死亡不脱战，只有距离判定的脱战有效
+    4.一阶段经常原地不动，而不是拉开距离或保持在玩家斜上方（然而因为一直吐星星，真近战还是很危险）
 */
