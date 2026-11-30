@@ -5,6 +5,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using System;
 using OurMod.Content.Projectiles;
+using Terraria.Audio;   //用于音效相关
 
 namespace OurMod.Content.NPCs.Bosses
 {
@@ -221,6 +222,7 @@ namespace OurMod.Content.NPCs.Bosses
             if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
         }
         private void shoot_star(){
+            SoundEngine.PlaySound(SoundID.Item9,NPC.Center);    //播放原版星怒的星星音效
             Projectile.NewProjectile(
                 NPC.GetSource_FromAI(),     //弹幕生成来源
                 NPC.Center,     //初始位置
@@ -232,18 +234,22 @@ namespace OurMod.Content.NPCs.Bosses
             );
         }
         private Vector2 RushDirection;      //用于储存冲撞的方向
+        private static readonly SoundStyle RushSound = new SoundStyle("OurMod/Content/DustsAndSounds/EoC_Expert_Roar"); //下载的原版克苏鲁二阶段冲刺音效，因为不知道内置的名字是什么（
         private void rush(int times, float DelayTime, float RushVelocity){
             NPC.ai[0]++;
             NPC.rotation-=0.2f;
             if(NPC.localAI[0]<times){
                 if(NPC.ai[0]%DelayTime==0){
-                    if(NPC.localAI[2]==0) RushDirection=Direction;     //确定冲撞仿写
+                    if(NPC.localAI[2]==0) {
+                        RushDirection=Direction;     //确定冲撞方向
+                        SoundEngine.PlaySound(RushSound,NPC.Center);    //播放音效
+                    }
                     NPC.velocity=RushDirection*RushVelocity;
                     NPC.ai[0]--;    //与最初的++平衡，停止计时，这样就可以只用于计算前摇的时间
-                    NPC.localAI[2]++;
+                    NPC.localAI[2]++;   //localAI[2]用来计算单次冲撞的距离，每次冲撞结束重置
                     if(NPC.localAI[2]*RushVelocity>=960){
                         NPC.ai[0]++;    //ai[0]继续走动，跳出高速冲撞过程
-                        NPC.localAI[2]=0;    //localAI[2]用来计算单次冲撞的距离，每次冲撞结束重置
+                        NPC.localAI[2]=0;
                         NPC.localAI[0]++;
                         NPC.velocity=Vector2.Zero;
                     }
@@ -301,7 +307,7 @@ namespace OurMod.Content.NPCs.Bosses
                     if (p.active && p.type==ModContent.ProjectileType<StarBossStar>()){     //验证弹幕是否仍有效
                         p.damage=40;
                         star_direction=Vector2.Normalize(target.Center-p.Center);
-                        p.velocity=star_direction*32f;
+                        p.velocity=star_direction*24f;
                     }
                 }
                 NPC.ai[0]=0f;
