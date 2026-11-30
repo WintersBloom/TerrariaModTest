@@ -32,6 +32,7 @@ namespace OurMod.Content.NPCs.Bosses
             NPC.noTileCollide = true;       //无视墙体
             NPC.aiStyle = -1;         // -1 表示不使用任何原版 AI，全部由我们手写
             Music = MusicID.Boss1;      //设置BOSS战音乐，之后再选
+            NPC.buffImmune[BuffID.Confused]=true;   //免疫困惑
         }
         
         private Player target;
@@ -61,8 +62,8 @@ namespace OurMod.Content.NPCs.Bosses
             //这里先写把限速值、距离与方向（单位向量）的获取写了，后面函数会重复使用
             Distance=Vector2.Distance(NPC.Center,target.Center);
             Direction=Vector2.Normalize(target.Center-NPC.Center);
-            MaxSpeed=(NPC.ai[1]==1)?14f:16f;
-            Acceleration=(NPC.ai[1]==1)?0.2f:0.3f;
+            MaxSpeed=(NPC.ai[1]==1)?7:8;
+            Acceleration=(NPC.ai[1]==1)?0.4f:0.6f;
             //脱战：
             if (despawn_bool()){
                 NPC.velocity = Vector2.Lerp(NPC.velocity, new Vector2(20f, -20f), 0.15f);	    //以15%加速度（每帧靠拢15%，指数而非线性下降）将速度更改为右20、上20
@@ -87,8 +88,8 @@ namespace OurMod.Content.NPCs.Bosses
                 if(NPC.ai[1]==1f){
                     NPC.rotation-=0.1f;     //顺时针自转
                     NPC.ai[0]++;
-                    if(NPC.ai[0]%72==0){shoot_star();}           //发射星星弹幕（每1.2s）
-                    if(Vector2.Distance(NPC.Center,target.Center)<320 || Vector2.Distance(NPC.Center,target.Center)>640){
+                    if(NPC.ai[0]%72==0) shoot_star();           //发射星星弹幕（每1.2s）
+                    if(Distance<320 || Distance>640){
                         keep_distance();    //保持距离
                     }else{
                         diagonally_up();    //保持斜向上位置
@@ -124,11 +125,11 @@ namespace OurMod.Content.NPCs.Bosses
                 }else if(NPC.ai[1]==2f){
                     NPC.rotation-=0.1f;
                     NPC.ai[0]++;
-                    if(NPC.ai[0]%48==0){shoot_star();}           //发射星星弹幕（每0.8s）
-                    if(Vector2.Distance(NPC.Center,target.Center)<320 || Vector2.Distance(NPC.Center,target.Center)>640){
+                    if(NPC.ai[0]%48==0) shoot_star();           //发射星星弹幕（每0.8s）
+                    if(Distance<320 || Distance>640){
                         keep_distance();        //保持距离
                     }else{
-                        revolution(0.035f, 480f);      //公转
+                        revolution(0.018f, 480f);      //公转
                         if(NPC.ai[0]%180==0f){
                             int RandNum=Main.rand.Next(100);
                             if(RandNum<35){
@@ -168,8 +169,8 @@ namespace OurMod.Content.NPCs.Bosses
                 }
             //————————————————下列是执行特殊行为的判断————————————————
             }else if(NPC.ai[2]==1){
-                if(NPC.ai[1]==1) rush(2,18,20);
-                else rush(3,12,24);     //原本设的32速度太快了基本没法躲，削一下，顺带也降低一下一阶段难度（其实难躲的原因还有个就是前摇不明显，也没音效）
+                if(NPC.ai[1]==1) rush(2,18,24);
+                else rush(3,12,28);
             }else if(NPC.ai[2]==2){
                 chase();
             }else if(NPC.ai[2]==3){
@@ -199,7 +200,7 @@ namespace OurMod.Content.NPCs.Bosses
                     NPC.localAI[1]=0;
                     return true;
                 }else return false;
-            }else if(Vector2.Distance(NPC.Center,target.Center)>1960){
+            }else if(Distance>2560){
                 NPC.localAI[1]++;
                 if(NPC.localAI[1]>=240){
                     NPC.localAI[1]=0;
@@ -218,7 +219,7 @@ namespace OurMod.Content.NPCs.Bosses
         private void diagonally_up(){
             Vector2 TargetPosition=target.Center+new Vector2(((NPC.Center.X > target.Center.X)?640f:-640f)*0.7071f,-640f*0.7071f);     //判断左右，然后设定目标点位置
             Vector2 TempDirection=Vector2.Normalize(TargetPosition-NPC.Center);     //方向（单位向量）
-            NPC.velocity=TempDirection*Acceleration;
+            NPC.velocity+=TempDirection*Acceleration;
             if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
         }
         private void shoot_star(){
@@ -266,8 +267,9 @@ namespace OurMod.Content.NPCs.Bosses
             if(NPC.ai[0]==0) NPC.localAI[0]=Main.rand.Next(300,481);   //先随机数决定旋转用时，本地AI数组储存
             if(NPC.ai[0]<NPC.localAI[0]){
                 NPC.ai[0]++;
-                NPC.velocity+=Direction*Acceleration*3;   //这个追赶应该在中心重合前减速的，现在这样很可能会直接略过玩家。不过只是个测试版，现在先不管，细节之后再慢慢修正吧  //测试发现BOSS转向太慢了，这个行为对玩家根本没威胁，于是加速度提高至三倍
-                if(NPC.velocity.Length()>14) NPC.velocity=Vector2.Normalize(NPC.velocity)*14;
+                if(Distance<32 && Vector2.Normalize(NPC.velocity)==Direction) NPC.velocity-=Direction*0.7f;     //完全与玩家重合前减速，以使重合时不至于冲出太远
+                else NPC.velocity+=Direction*0.35f;      //旋转追击的加速度设为0.8（太小转向太慢没威胁，太大就没法绕圈了）
+                if(NPC.velocity.Length()>7) NPC.velocity=Vector2.Normalize(NPC.velocity)*7;   //限速7
             }else{
                 NPC.ai[2]=0f;
                 NPC.ai[0]=0f;
@@ -360,7 +362,7 @@ namespace OurMod.Content.NPCs.Bosses
     6.其他看注释咯（。
 测试发现bug：
     1.上面第5条（星星弹幕伤害问题）；
-    2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（一阶段追不上天界星盘，但感觉速度也不是限制在14）；
+    （已修正，原因是单位换算错误，速度减半就行了）2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（新进展：一阶段也能追上，那就刷keep_distance()的问题了）；
     3.玩家死亡不脱战，只有距离判定的脱战有效
-    4.一阶段经常原地不动，而不是拉开距离或保持在玩家斜上方（然而因为一直吐星星，真近战还是很危险）
+    （已修复）4.一阶段经常原地不动，而不是拉开距离或保持在玩家斜上方（然而因为一直吐星星，真近战还是很危险）
 */
