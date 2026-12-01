@@ -9,12 +9,12 @@ namespace OurMod.Content.Projectiles
     {
         public override void SetDefaults()
         {
-            Projectile.width = 40;
-            Projectile.height = 40;
+            Projectile.width = 24;
+            Projectile.height = 24;
             Projectile.hostile = true;      // 敌对弹幕，会伤玩家
             Projectile.friendly = false;
             Projectile.penetrate = -1;      // 无限穿透（碰到玩家也不消失）
-            Projectile.timeLeft = 360;      // 6 秒后自动消失，防止残留
+            Projectile.timeLeft = 240;      // 4 秒后自动消失，防止残留
             Projectile.tileCollide = false; // 可穿越物块
             Projectile.ignoreWater = false;     //速度会受液体影响
             Projectile.aiStyle = -1;        // 不用原版 AI，全手写

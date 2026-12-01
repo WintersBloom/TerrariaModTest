@@ -37,6 +37,7 @@ Projectiles: {
 	RadianceLightBall.DisplayName: 辐光的光球
 	JoustingLanceProjectile.DisplayName: 骑枪的弹幕
 	StarBossStar.DisplayName: 大星星的小星星
+	// StarWarning.DisplayName: Star Warning
 }
 
 NPCs.StarBoss.DisplayName: 超级大星星星星

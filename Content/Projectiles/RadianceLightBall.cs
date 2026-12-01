@@ -15,7 +15,7 @@ namespace OurMod.Content.Projectiles
             Projectile.DamageType = DamageClass.Magic;
             Projectile.penetrate = 1;           // 只命中一次就消失
             Projectile.timeLeft = 300;          // 最大存在5秒
-            Projectile.tileCollide = true;     // 不可穿墙
+            Projectile.tileCollide = false;     // 可穿墙
             Projectile.aiStyle = 0;             // 关闭原版 AI
             Projectile.usesLocalNPCImmunity = true; // 开启局部无敌帧
             Projectile.localNPCHitCooldown = -1;    // -1局部无敌帧，对一个敌怪只能造成一次伤害（爆炸伤害独立计算）

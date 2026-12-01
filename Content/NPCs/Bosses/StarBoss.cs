@@ -67,7 +67,7 @@ namespace OurMod.Content.NPCs.Bosses
             //这里先写把限速值、距离与方向（单位向量）的获取写了，后面函数会重复使用
             Distance=Vector2.Distance(NPC.Center,target.Center);
             Direction=Vector2.Normalize(target.Center-NPC.Center);
-            MaxSpeed=(NPC.ai[1]==1)?7:8;
+            MaxSpeed=(NPC.ai[1]==1)?10:12;
             Acceleration=(NPC.ai[1]==1)?0.4f:0.6f;
             //脱战：
             if (despawn_bool()){
@@ -134,10 +134,10 @@ namespace OurMod.Content.NPCs.Bosses
                     if(Distance<320 || Distance>640){
                         keep_distance();        //保持距离
                     }else{
-                        revolution(0.018f, 480f);      //公转
+                        revolution(0.02f, 480f);      //公转
                         if(NPC.ai[0]%180==0f){
                             int RandNum=Main.rand.Next(100);
-                            if(RandNum<35){
+                            if(RandNum<40){
                                 NPC.ai[2]=1;    //冲撞rush(3,12,24)
                                 NPC.ai[0]=0f;
                             }else if(RandNum<75){
@@ -274,7 +274,7 @@ namespace OurMod.Content.NPCs.Bosses
                 NPC.ai[0]++;
                 if(Distance<32 && Vector2.Normalize(NPC.velocity)==Direction) NPC.velocity-=Direction*0.7f;     //完全与玩家重合前减速，以使重合时不至于冲出太远
                 else NPC.velocity+=Direction*0.35f;      //旋转追击的加速度设为0.8（太小转向太慢没威胁，太大就没法绕圈了）
-                if(NPC.velocity.Length()>7) NPC.velocity=Vector2.Normalize(NPC.velocity)*7;   //限速7
+                if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
             }else{
                 NPC.ai[2]=0f;
                 NPC.ai[0]=0f;
@@ -288,12 +288,14 @@ namespace OurMod.Content.NPCs.Bosses
             NPC.velocity=TempDirection*AngularVelocity*RevolutionRadius;     //不要加速度了直接设速度，限速也跟着不需要了（虽然这可能导致玩家使用混沌杖之类的时候锐角拐弯）（距离调近了点，之前太远了）
         }
         private int[] star_indice=new int[7];   //自定义跨帧保存数组，用于储存play_star函数中放置的七颗星星的位置
-        private Vector2 star_direction;     //用于储存每颗星星锁定的方向
+        private Vector2 star_direction;     //用于在循环中储存每颗星星锁定的方向
         private void place_star(){
+            NPC.rotation-=0.1f;
             NPC.ai[0]++;
             if(NPC.ai[0]<=136){
                 revolution(0.1f,560f);
                 if(NPC.ai[0]%19==0){
+                    SoundEngine.PlaySound(SoundID.Item9,NPC.Center);    //播放原版星怒的星星音效
                     star_indice[(int)(NPC.ai[0]/19)-1]=Projectile.NewProjectile(     //Projectile.NewProjectile()函数返回的是弹幕索引（整数）
                         NPC.GetSource_FromAI(),
                         NPC.Center,
@@ -304,23 +306,41 @@ namespace OurMod.Content.NPCs.Bosses
                         Main.myPlayer
                     );
                 }
-            }else if(NPC.ai[0]<=141){
-                NPC.velocity=Direction*8;   //BOSS本体略微远离
-            }else if(NPC.ai[0]<=150){
-                NPC.velocity=Vector2.Zero;      //BOSS本体短时间不动
+            }else if(NPC.ai[0]<=166){
+                if(NPC.ai[0]<=146) NPC.velocity=-Direction*8;   //BOSS本体略微远离
+                else NPC.velocity=Vector2.Zero;      //BOSS本体短时间不动
+                foreach(int i in star_indice){
+                    Projectile p=Main.projectile[i];
+                    Vector2 StarWarning=Vector2.Normalize(target.Center-p.Center);  //获取星星到玩家的方向
+                    star_warning(p.Center,StarWarning);     //代入参数绘制预警线（这里每帧都会调用，也就是预警线追随玩家）
+                }
             }else{
                 foreach (int idx in star_indice){
                     Projectile p=Main.projectile[idx];        //Main.projectile储存的所有弹幕，这里导入索引就是刚才储存的星星弹幕
-                    if (p.active && p.type==ModContent.ProjectileType<StarBossStar>()){     //验证弹幕是否仍有效
+                    if(p.active && p.type==ModContent.ProjectileType<StarBossStar>()){     //验证弹幕是否仍有效
                         p.damage=40;
                         star_direction=Vector2.Normalize(target.Center-p.Center);
-                        p.velocity=star_direction*24f;
+                        p.velocity=star_direction*32f;
                     }
                 }
                 NPC.ai[0]=0f;
                 NPC.ai[2]=0f;
                 Array.Clear(star_indice, 0, star_indice.Length);  //把保留的弹幕索引均设为0，参数分别表示：目标数组，目标值，设置前多少位（这里用数组长度就是全部）
             }
+        }
+        //这是上面place_star()需要用到的预警线函数
+        private void star_warning(Vector2 StarCenter,Vector2 StarDirection){
+            float StarWarningRotation=StarDirection.ToRotation();   //把方向转化成角度，预警线的方向需要用到
+            Projectile.NewProjectile(
+                NPC.GetSource_FromAI(),
+                StarCenter+StarDirection*1280,  //贴图总长度2560，中心位置1280
+                Vector2.Zero,
+                ModContent.ProjectileType<StarWarning>(),
+                0,
+                0f,
+                Main.myPlayer,
+                StarWarningRotation     //这个位置对应的是弹幕的ai[0]，用于传参
+            );
         }
         private void disappear_appear(){
             NPC.ai[0]++;
@@ -370,6 +390,7 @@ namespace OurMod.Content.NPCs.Bosses
     （已修正，原因是单位换算错误，速度减半就行了）2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（新进展：一阶段也能追上，那就刷keep_distance()的问题了）；
     3.玩家死亡不脱战，只有距离判定的脱战有效
     （已修复）4.一阶段经常原地不动，而不是拉开距离或保持在玩家斜上方（然而因为一直吐星星，真近战还是很危险）
+    2.5:速度并非直接减半就行，不知道到底怎么换算，只能自己慢慢测慢慢改了
 */
 
 
