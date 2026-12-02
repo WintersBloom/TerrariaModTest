@@ -18,6 +18,7 @@ namespace OurMod.Content.Projectiles
             Projectile.tileCollide = false; // 可穿越物块
             Projectile.ignoreWater = false;     //速度会受液体影响
             Projectile.aiStyle = -1;        // 不用原版 AI，全手写
+            Projectile.light = 0.5f;    //发光
         }
 
         public override void AI(){

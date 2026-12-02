@@ -167,15 +167,15 @@ namespace OurMod.Content.NPCs.Bosses
                 //三阶段：
                 }else if(NPC.ai[1]==3f){
                     NPC.ai[0]++;
-                    NPC.rotation+=0.04f;
+                    NPC.rotation+=0.03f;
                     if(NPC.ai[0]%6==0f){
-                        shoot_star_4(NPC.ai[0]*0.03f+0.45f);   //每6帧发射一轮星星弹幕
+                        shoot_star_4(NPC.ai[0]*0.03f+0.56f);   //每6帧发射一轮星星弹幕（本来已经转过的角度是0.45，但因为星星弹幕出去的过程需要时间，要对齐就必须加一点角度）
                     }
                 }
             //————————————————下列是执行特殊行为的判断————————————————
             }else if(NPC.ai[2]==1){
                 if(NPC.ai[1]==1) rush(2,18,24);
-                else rush(3,12,28);
+                else rush(3,12,30);
             }else if(NPC.ai[2]==2){
                 chase();
             }else if(NPC.ai[2]==3){
@@ -196,6 +196,10 @@ namespace OurMod.Content.NPCs.Bosses
         {
             //死亡行为（掉落物、提示等），这个暂时不写，应该没什么影响（。（系统好像有默认自带的被打败提示）
         }
+        public override void DrawEffects(ref Color drawColor)
+        {
+            drawColor = Color.White; // 强制全亮，无视环境光
+        }   //自发光
 
         //————————————————函数部分就放到最后————————————————
         private bool despawn_bool(){
@@ -234,7 +238,7 @@ namespace OurMod.Content.NPCs.Bosses
                 NPC.Center,     //初始位置
                 Direction*32f,      //速度（矢量）
                 ModContent.ProjectileType<StarBossStar>(),
-                40,    //伤害（不知道会不会随难度变化）
+                40,    //伤害
                 2f,     //击退力
                 Main.myPlayer   //弹幕的所有者，代表“哪个客户端拥有这个弹幕”。Main.myPlayer在当前客户端始终指向本地玩家（便于单人测试，但多人游戏可能需要更改）
             );
@@ -274,11 +278,24 @@ namespace OurMod.Content.NPCs.Bosses
                 NPC.ai[0]++;
                 if(Distance<32 && Vector2.Normalize(NPC.velocity)==Direction) NPC.velocity-=Direction*0.7f;     //完全与玩家重合前减速，以使重合时不至于冲出太远
                 else NPC.velocity+=Direction*0.35f;      //旋转追击的加速度设为0.8（太小转向太慢没威胁，太大就没法绕圈了）
-                if(NPC.velocity.Length()>MaxSpeed) NPC.velocity=Vector2.Normalize(NPC.velocity)*MaxSpeed;   //限速
+                if(NPC.velocity.Length()>11) NPC.velocity=Vector2.Normalize(NPC.velocity)*11;   //限速
             }else{
                 NPC.ai[2]=0f;
                 NPC.ai[0]=0f;
                 NPC.localAI[0]=0f;
+            }
+            //因为一阶段难度太低，因此为转圈躲法这里加点难度：追击时往后释放慢速星星射弹
+            if(NPC.ai[0]%20==0){
+                SoundEngine.PlaySound(SoundID.Item9,NPC.Center);    //播放原版星怒的星星音效
+                Projectile.NewProjectile(
+                    NPC.GetSource_FromAI(),     //弹幕生成来源
+                    NPC.Center,     //初始位置
+                    -Direction*1f,      //向后慢速运动
+                    ModContent.ProjectileType<StarBossStar>(),
+                    40,    //伤害
+                    2f,     //击退力
+                    Main.myPlayer
+                );
             }
         }
         private void revolution(float AngularVelocity, float RevolutionRadius){
@@ -364,7 +381,7 @@ namespace OurMod.Content.NPCs.Bosses
                 Vector2 StarDirection=new Vector2((float)Math.Cos(i+BossAngle), (float)Math.Sin(i+BossAngle));      //确定弹幕方向（单位向量）
                 Projectile.NewProjectile(
                     NPC.GetSource_FromAI(),
-                    NPC.Center,
+                    NPC.Center+StarDirection*40,
                     StarDirection*10f,
                     ModContent.ProjectileType<StarBossStar>(),
                     60,    //伤害（会随难度变化，但数值不太对）
@@ -380,11 +397,10 @@ namespace OurMod.Content.NPCs.Bosses
 /*
 后续更新建议：
     1.优化数值、动画、音效等；
-    2.是否执行特殊行动的判定没有判断范围内是否有索敌，应改成索敌超出范围就仅能追击（即仅执行keep_distance()）（修改思路：各行为和计时器前面加个if判定就行了，否就只执行距离函数，是就正常执行）；
+    （已做）2.是否执行特殊行动的判定没有判断范围内是否有索敌，应改成索敌超出范围就仅能追击（即仅执行keep_distance()）（修改思路：各行为和计时器前面加个if判定就行了，否就只执行距离函数，是就正常执行）；
     （已添加免疫困惑）3.添加免疫的负面效果；
-    4.place_star()记得加预警线（现在玩下来感觉能不能躲真就纯运气）；
-    （已修复）5.本体伤害太低（这个已改），弹幕伤害太高（弹幕伤害与实际设置的完全不符，需要查明）（星星弹幕伤害问题也暂时没查明，先改数值测了）；
-    6.其他看注释咯（。
+    （已做）4.place_star()记得加预警线（现在玩下来感觉能不能躲真就纯运气）；
+    （已修复）5.本体伤害太低（这个已改），弹幕伤害太高（弹幕伤害与实际设置的完全不符，需要查明）（星星弹幕伤害问题也暂时没查明，先改数值测了）。
 测试发现bug：
     （已修复，原因是射弹伤害倍率2x/4x/6x，而非本体是1x/2x/3x）1.上面第5条（星星弹幕伤害问题）；
     （已修正，原因是单位换算错误，速度减半就行了）2.二阶段常态速度过快（keep_distance最大速度16，revolution恒定16.8（算下来最多不过60多迈），这能追天界星盘的80+迈速度（实测就是和天界星盘速度几乎一致））（新进展：一阶段也能追上，那就刷keep_distance()的问题了）；
