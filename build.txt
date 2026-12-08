@@ -1,4 +1,4 @@
 displayName = Our Mod
 author = WinterBloom,KissSky
 version = 1.0
-buildIgnore = Assets/VanillaSounds/*, Assets/VanillaProjectiles/*
+buildIgnore = Assets/VanillaSounds/*, Assets/VanillaProjectiles/*, Assets/VanillaTouhouPets/*, Assets/VanillaDusts/*, Assets/VanillaIds/*
