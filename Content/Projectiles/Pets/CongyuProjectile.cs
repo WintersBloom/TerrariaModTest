@@ -28,6 +28,13 @@ public class CongyuProjectile : ModProjectile
     /// <summary>三帧动画每帧停留多少 tick。</summary>
     private const int FrameDuration = 5;
 
+    /// <summary>
+    /// 贴图朝向偏移（弧度）。
+    /// 这张图的「头部/尖端」画在左上方 45°，而 rotation = 0 时游戏把图当「朝右」处理，
+    /// 所以要把图往顺时针方向补转 135°（= 180° - 45°），尖端才会指向上方画的速度方向。
+    /// </summary>
+    private const float SpriteRotationOffset = MathHelper.Pi * 0.75f;
+
     public override void SetStaticDefaults()
     {
         Main.projFrames[Type] = 3;   // 贴图 24×72 = 竖排 3 帧，每帧 24×24
@@ -66,8 +73,9 @@ public class CongyuProjectile : ModProjectile
             Projectile.frame = (Projectile.frame + 1) % Main.projFrames[Type];
         }
 
-        // 不旋转：贴图是一团正面朝向的水，转起来反而像螺旋桨
-        Projectile.rotation = 0f;
+        // 朝向：始终让贴图的尖端（左上 45°）对齐飞行方向
+        // ToRotation()：把速度向量转成一个弧度角（0 = 正右，正值 = 顺时针）
+        Projectile.rotation = Projectile.velocity.ToRotation() + SpriteRotationOffset;
 
         if (Projectile.ai[0] <= LaunchDelay)
             return;   // 出手瞬间先直飞
