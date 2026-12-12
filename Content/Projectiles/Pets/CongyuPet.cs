@@ -53,6 +53,41 @@ public class CongyuPet : ModProjectile
         Projectile.timeLeft = 2;      // 每 tick 都重置，永远不过期
     }
 
+    /// <summary>
+    /// 绘制顺序的关键：护盾分身设了 hide = true，自己不画，
+    /// 在这里「先画分身、再让原版画丛雨本体」，于是丛雨永远盖在分身上面。
+    /// 返回 true 表示继续走原版的绘制流程。
+    /// </summary>
+    public override bool PreDraw(ref Color lightColor)
+    {
+        DrawProtectOrbs();
+        return true;
+    }
+
+    /// <summary>把同一名玩家身上的所有护盾分身画一遍（画在丛雨之前 = 在下面一层）。</summary>
+    private void DrawProtectOrbs()
+    {
+        int protectType = ModContent.ProjectileType<CongyuProtectOrb>();
+
+        // ownedProjectileCounts：O(1) 查询，没分身就直接跳过
+        if (Owner.ownedProjectileCounts[protectType] <= 0)
+            return;
+
+        var texture = Terraria.GameContent.TextureAssets.Projectile[protectType].Value;
+        Vector2 origin = texture.Size() / 2f;
+
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile orb = Main.projectile[i];
+            if (!orb.active || orb.owner != Projectile.owner || orb.type != protectType)
+                continue;
+
+            Vector2 drawPos = orb.Center - Main.screenPosition;
+            Main.EntitySpriteDraw(texture, drawPos, null, Color.White, orb.rotation,
+                origin, orb.scale, Microsoft.Xna.Framework.Graphics.SpriteEffects.None, 0f);
+        }
+    }
+
     public override void AI()
     {
         Player player = Owner;

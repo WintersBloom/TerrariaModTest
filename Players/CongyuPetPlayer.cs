@@ -1,6 +1,8 @@
 ﻿using System;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.Audio;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using OurMod.Content.Buffs;
@@ -200,44 +202,79 @@ public class CongyuPetPlayer : ModPlayer
     }
 
     /// <summary>
-    /// 修改受到的伤害。跟随状态且有护盾层数时，最终伤害 ×0.85。
+    /// 修改受到的伤害：只要丛雨在跟随，最终伤害固定 ×0.85（少受 15%）。
     /// ModifyHurt：在扣血之前、所有伤害加成算完之后调用。
+    /// 注意这里不能把伤害乘成 0——文档明确写了「玩家至少受 1 点伤害」，
+    /// 真正免伤要走 ImmuneTo。
     /// </summary>
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
-        if (ProtectStacks > 0 && IsFollowing)
+        if (IsFollowing)
             modifiers.FinalDamage *= DamageResistMultiplier;
     }
 
     /// <summary>
-    /// 已经受伤后调用：消耗一层护盾，并给 0.2 秒无敌帧。
+    /// 完全免伤钩子：返回 true = 这一次伤害整条忽略，连 1 点都不掉。
+    /// 有护盾层数时用它顶掉这一次攻击，同时碎掉一层。
     /// 减益 / 环境伤害（中毒、着火、摔落、溺水）不消耗层数。
     /// </summary>
-    public override void OnHurt(Player.HurtInfo info)
+    public override bool ImmuneTo(PlayerDeathReason damageSource, int cooldownCounter, bool dodgeable)
     {
         if (ProtectStacks <= 0 || !IsFollowing)
-            return;
+            return false;
 
         // DamageSource.SourceOtherIndex：PlayerDeathReason 里记录「非生物来源」的编号。
-        if (info.DamageSource != null && info.DamageSource.SourceOtherIndex >= 0)
-            return;
+        // >= 0 基本就是减益或环境伤害。
+        if (damageSource != null && damageSource.SourceOtherIndex >= 0)
+            return false;
+
+        BreakOneLayer();
+        return true;
+    }
+
+    /// <summary>
+    /// 碎掉一层护盾：层数 -1、给 0.2 秒无敌帧、放水晶碎裂声、
+    /// 以被消耗那一层的弹幕位置为中心炸一圈绿色发光粒子。
+    /// </summary>
+    private void BreakOneLayer()
+    {
+        Vector2 center = Player.Center;
+
+        // 先抓住一个现存分身的位置，再把它杀掉，用它的位置做特效中心
+        int protectType = ModContent.ProjectileType<CongyuProtectOrb>();
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (!p.active || p.owner != Player.whoAmI || p.type != protectType)
+                continue;
+
+            center = p.Center;
+            p.Kill();
+            break;
+        }
 
         ProtectStacks--;
+        stackTimer = 0;
 
-        // 无敌帧：immune = true 期间不再受伤，immuneTime 是剩余 tick 数
+        // 无敌帧：immune = true 期间不再受伤，immuneTime 是剩余 tick 数（12 tick = 0.2 秒）
         Player.immune = true;
         Player.immuneTime = ImmuneTicks;
 
-        SyncProtectProjectiles();
+        // 水晶碎裂声：SoundID.Item27 = 原版水晶方块被敲碎时的音效
+        SoundEngine.PlaySound(SoundID.Item27 with { Volume = 0.85f, PitchVariance = 0.12f }, center);
 
-        // 碎掉一层的视觉反馈：绿色粒子炸开
-        for (int i = 0; i < 10; i++)
+        // 绿色粒子：从这一层的位置溅开。
+        // GreenFairy 自带发光；scale 每 tick 变小 → 体积和亮度一起衰减，最后淡出消失。
+        for (int i = 0; i < 12; i++)
         {
-            Dust dust = Dust.NewDustPerfect(Player.Center, DustID.GreenFairy,
-                Main.rand.NextVector2Circular(4f, 4f), Alpha: 30,
-                newColor: Color.LimeGreen, Scale: Main.rand.NextFloat(0.9f, 1.3f));
+            Dust dust = Dust.NewDustPerfect(center, DustID.GreenFairy,
+                Main.rand.NextVector2Circular(4.5f, 4.5f), Alpha: 20,
+                newColor: Color.LimeGreen, Scale: Main.rand.NextFloat(1.0f, 1.5f));
             dust.noGravity = true;
+            dust.fadeIn = 0.3f;   // fadeIn：原版用它做「逐渐显现再消失」的透明度曲线
         }
+
+        SyncProtectProjectiles();
     }
 
     /// <summary>
