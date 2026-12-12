@@ -11,7 +11,7 @@
 
 	Congyuwan: {
 		DisplayName: 丛雨丸
-		Tooltip: 你是怎么把它拔出来的?\n拿在手上时，丛雨会跟着你
+		Tooltip: 你是怎么把它拔出来的?\n拿在手上时，丛雨会跟着你\n右键让它爬到头顶
 	}
 
 	JoustingLance: {

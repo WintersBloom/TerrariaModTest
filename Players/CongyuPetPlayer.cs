@@ -18,6 +18,12 @@ namespace OurMod.Players;
 /// </summary>
 public class CongyuPetPlayer : ModPlayer
 {
+    /// <summary>
+    /// 丛雨是否骑在玩家头顶。由葱鱼丸的右键切换（Congyuwan.RightClick 里改它）。
+    /// 这个状态属于「某个玩家」，所以放在 ModPlayer 上，宠物那边通过 GetModPlayer 读。
+    /// </summary>
+    public bool OnHead;
+
     public override void PostUpdate()
     {
         // 只在本地玩家身上判断（联机时其他玩家的手持状态由各自的客户端处理）
@@ -35,5 +41,14 @@ public class CongyuPetPlayer : ModPlayer
             Projectile.NewProjectile(Player.GetSource_ItemUse(Player.HeldItem),
                 Player.Center, Vector2.Zero, petType, 0, 0f, Player.whoAmI);
         }
+    }
+
+    /// <summary>
+    /// 复活时清掉「骑在头上」的状态，否则重生后宠物直接落在头顶。
+    /// OnRespawn：玩家从死亡状态复活的那一刻，只调用一次。
+    /// </summary>
+    public override void OnRespawn()
+    {
+        OnHead = false;
     }
 }

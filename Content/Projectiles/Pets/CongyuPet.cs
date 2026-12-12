@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using OurMod.Content.Items.Weapons;
+using OurMod.Players;
 
 namespace OurMod.Content.Projectiles.Pets;
 
@@ -66,13 +67,28 @@ public class CongyuPet : ModProjectile
         }
         Projectile.timeLeft = 2;   // 续命，防止 2 tick 后自然消失
 
-        // 2) 跟着玩家跑：目标点 = 玩家中心 + 偏移（玩家朝左时偏移取反，宠物就换边）
+        // 2) 决定目标点。
+        //    OnHead = true（手持葱鱼丸时按了右键）→ 骑在玩家头顶；
+        //    否则 → 跟在玩家侧后方。
         Projectile.tileCollide = false;
 
-        // 注意：这里**不要**加 player.gfxOffY。
-        // gfxOffY 是玩家走路时上下颠的那几个像素，宠物每 tick 跟着它改目标点，
-        // 就会一直上下哆嗦——这就是「莫名其妙抖动」的第一来源。
-        Vector2 target = player.MountedCenter + new Vector2(FollowOffsetX * player.direction, FollowOffsetY);
+        var petPlayer = player.GetModPlayer<CongyuPetPlayer>();   // GetModPlayer<T>()：取这个玩家身上的 ModPlayer 实例
+        bool onHead = petPlayer.OnHead;
+
+        Vector2 target;
+        if (onHead)
+        {
+            // Player.Top：玩家碰撞箱顶部的中点。
+            // 再往上抬 30 像素 = 宠物中心的位置，这样它的脚正好踩在头顶上。
+            target = player.Top + new Vector2(0f, -30f);
+        }
+        else
+        {
+            // 注意：这里**不要**加 player.gfxOffY。
+            // gfxOffY 是玩家走路时上下颠的那几个像素，宠物每 tick 跟着它改目标点，
+            // 就会一直上下哆嗦——这就是「莫名其妙抖动」的第一来源。
+            target = player.MountedCenter + new Vector2(FollowOffsetX * player.direction, FollowOffsetY);
+        }
 
         float dist = Vector2.Distance(Projectile.Center, target);
         if (dist > TeleportDistance)
@@ -99,20 +115,21 @@ public class CongyuPet : ModProjectile
         }
 
         // 3) 转向。贴图是「正面」的，spriteDirection 只决定要不要水平镜像。
-        //    用两个不同的阈值（迟滞），避免 dist 在 100 附近来回跳时方向左右乱翻——这是抖动的第二个来源。
-        bool tooFar = dist > 140f;
-        if (!tooFar)
+        //    头顶模式下固定跟玩家朝向；地面模式用两个不同阈值（迟滞），
+        //    避免 dist 在阈值附近来回跳时方向左右乱翻——这是抖动的第二个来源。
+        if (onHead)
         {
-            if (dist < 80f)
-                Projectile.spriteDirection = -player.direction;
+            Projectile.spriteDirection = -player.direction;
         }
-        else if (Projectile.velocity.X > 0.5f)
+        else if (dist > 140f && Projectile.velocity.X > 0.5f)
             Projectile.spriteDirection = -1;
-        else if (Projectile.velocity.X < -0.5f)
+        else if (dist > 140f && Projectile.velocity.X < -0.5f)
             Projectile.spriteDirection = 1;
+        else if (dist < 80f)
+            Projectile.spriteDirection = -player.direction;
 
-        // 4) 动画：平时循环前 3 帧走路；每隔一会儿随机眨一次眼（播后 2 帧）
-        UpdateAnimation();
+        // 4) 动画：头顶时不动，只眨眼；地面上循环前 3 帧走路
+        UpdateAnimation(onHead);
 
         // 5) 贴图是正面站姿，不加旋转摇摆（转了会像摔倒），固定 0
         Projectile.rotation = 0f;
@@ -120,8 +137,9 @@ public class CongyuPet : ModProjectile
 
     /// <summary>
     /// 帧动画：走路循环 0→1→2，随机概率进入眨眼，眨眼时按 3→4 播一遍再回走路。
+    /// 骑在头顶时传 idle = true，就不走走路循环，只保持第 0 帧 + 眨眼。
     /// </summary>
-    private void UpdateAnimation()
+    private void UpdateAnimation(bool idle)
     {
         if (blinkTimer > 0)
         {
@@ -137,8 +155,13 @@ public class CongyuPet : ModProjectile
             return;
         }
 
+        if (idle)
+        {
+            // 骑在头上：不迈腿，固定站姿帧
+            Projectile.frame = 0;
+        }
         // 走路阶段：每 WalkFrameDuration tick 前进一帧，只在 0..2 之间循环
-        if (++Projectile.frameCounter >= WalkFrameDuration)
+        else if (++Projectile.frameCounter >= WalkFrameDuration)
         {
             Projectile.frameCounter = 0;
             Projectile.frame = (Projectile.frame + 1) % WalkFrameCount;
