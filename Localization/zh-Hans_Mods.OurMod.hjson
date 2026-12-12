@@ -1,4 +1,4 @@
-Items: {
+﻿Items: {
 	OurSword: {
 		DisplayName: 我们的剑
 		Tooltip: 一把用铁和木头拼起来的入门剑
@@ -29,11 +29,6 @@ Buffs: {
 	Determination: {
 		DisplayName: 决心
 		Description: 你现在充满了决心
-	}
-
-	CongyuPetBuff: {
-		DisplayName: 丛雨
-		Description: 你把丛雨丸拿在手上，所以丛雨跟过来了
 	}
 }
 

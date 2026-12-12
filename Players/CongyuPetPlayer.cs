@@ -1,14 +1,20 @@
-﻿using Terraria;
+﻿using Microsoft.Xna.Framework;
+using Terraria;
 using Terraria.ModLoader;
-using OurMod.Content.Buffs;
 using OurMod.Content.Items.Weapons;
+using OurMod.Content.Projectiles.Pets;
 
 namespace OurMod.Players;
 
 /// <summary>
 /// 「手持葱鱼丸才召唤丛雨」的驱动逻辑。
 /// ModPlayer：挂在玩家身上的逻辑容器，每个玩家各有一份实例，tML 自动注册。
-/// 这里用的是 PostUpdate：所有原版玩家逻辑（含手持物品更新）都跑完之后调用。
+/// 这里用 PostUpdate：所有原版玩家逻辑（含手持物品更新）都跑完之后调用。
+///
+/// 为什么不走 buff 了：玩家身上 buff 栏位是有限的（44 格 + mod 扩展），
+/// 装了东方小伙伴这类宠物 mod 后经常是满的。AddBuff 在栏位满时会「踢掉一个增益腾位置」，
+/// 下一 tick 又被加回来，于是每 tick 都响一次获得 buff 的音效。
+/// 直接用 ModPlayer 生成弹幕就完全绕开 buff 数组，不会和任何宠物 mod 抢位置。
 /// </summary>
 public class CongyuPetPlayer : ModPlayer
 {
@@ -19,14 +25,15 @@ public class CongyuPetPlayer : ModPlayer
             return;
 
         // Player.HeldItem：当前选中的物品栏物品（Item 是 struct，这里是副本，只读）
-        if (Player.HeldItem.type == ModContent.ItemType<Congyuwan>())
+        if (Player.HeldItem.type != ModContent.ItemType<Congyuwan>())
+            return;
+
+        int petType = ModContent.ProjectileType<CongyuPet>();
+        if (Player.ownedProjectileCounts[petType] <= 0)
         {
-            // 续 300 tick（5 秒），不是 2 tick：
-            // AddBuff 内部规则是「已有 buff 且剩余时间 >= 传入时间就直接 return」，
-            // 所以只要剩余时间还够，它根本不会重复执行「获得 buff」的流程 → 不会每 tick 响一次。
-            // 放下武器后约 5 秒 buff 自然过期，宠物随之消失。
-            // quiet: true —— 明确禁止播放获得 buff 的音效。
-            Player.AddBuff(ModContent.BuffType<CongyuPetBuff>(), 300, quiet: true);
+            // GetSource_ItemUse：声明「这个弹幕是使用某物品产生的」，用于伤害归因
+            Projectile.NewProjectile(Player.GetSource_ItemUse(Player.HeldItem),
+                Player.Center, Vector2.Zero, petType, 0, 0f, Player.whoAmI);
         }
     }
 }

@@ -2,7 +2,6 @@
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
-using OurMod.Content.Buffs;
 using OurMod.Content.Items.Weapons;
 
 namespace OurMod.Content.Projectiles.Pets;
@@ -21,6 +20,15 @@ public class CongyuPet : ModProjectile
 
     /// <summary>离玩家超过这个距离就直接瞬移过去，防止被甩掉。</summary>
     private const float TeleportDistance = 1200f;
+
+    /// <summary>走路帧数：贴图前 3 帧（0/1/2）是睁眼走路，后 2 帧（3/4）是闭眼。</summary>
+    private const int WalkFrameCount = 3;
+
+    /// <summary>走路每帧停留多少 tick。</summary>
+    private const int WalkFrameDuration = 8;
+
+    /// <summary>正在眨眼时还剩多少 tick；0 表示没在眨。</summary>
+    private int blinkTimer;
 
     /// <summary>这只是在谁的客户端上。Projectile.owner 是生成者玩家下标。</summary>
     public Player Owner => Main.player[Projectile.owner];
@@ -47,9 +55,8 @@ public class CongyuPet : ModProjectile
     {
         Player player = Owner;
 
-        // 1) 只认「手里拿着葱鱼丸」这一个条件：
-        //    拿着 → 一定活着；放下 → 立刻 Kill。
-        //    buff 的 Update 里也加了同样的手持判断，宠物死后不会被立刻重建，所以不会来回闪。
+        // 1) 只认「手里拿着葱鱼丸」这一个条件：拿着 → 一定活着；放下 → 立刻 Kill。
+        //    生成逻辑在 CongyuPetPlayer 里，同样只看手持，所以不会出现「Kill 完又被重建」的来回闪。
         bool holding = player.HeldItem.type == ModContent.ItemType<Congyuwan>();
         if (!holding)
         {
@@ -87,14 +94,41 @@ public class CongyuPet : ModProjectile
         else if (Projectile.velocity.X < -0.25f)
             Projectile.spriteDirection = 1;
 
-        // 4) 帧动画：每 8 tick 换一帧，5 帧循环
-        if (++Projectile.frameCounter >= 8)
-        {
-            Projectile.frameCounter = 0;
-            Projectile.frame = (Projectile.frame + 1) % Main.projFrames[Type];
-        }
+        // 4) 动画：平时循环前 3 帧走路；每隔一会儿随机眨一次眼（播后 2 帧）
+        UpdateAnimation();
 
         // 5) 贴图是正面站姿，不加旋转摇摆（转了会像摔倒），固定 0
         Projectile.rotation = 0f;
+    }
+
+    /// <summary>
+    /// 帧动画：走路循环 0→1→2，随机概率进入眨眼，眨眼时按 3→4 播一遍再回走路。
+    /// </summary>
+    private void UpdateAnimation()
+    {
+        if (blinkTimer > 0)
+        {
+            // 眨眼阶段：前 4 tick 用第 3 帧（半闭），后 4 tick 用第 4 帧（全闭）
+            blinkTimer--;
+            if (blinkTimer <= 0)
+            {
+                Projectile.frame = 0;        // 眨完眼回到第一帧，避免从闭眼帧直接跳到第 2 帧
+                Projectile.frameCounter = 0;
+                return;
+            }
+            Projectile.frame = (blinkTimer >= 4) ? 3 : 4;
+            return;
+        }
+
+        // 走路阶段：每 WalkFrameDuration tick 前进一帧，只在 0..2 之间循环
+        if (++Projectile.frameCounter >= WalkFrameDuration)
+        {
+            Projectile.frameCounter = 0;
+            Projectile.frame = (Projectile.frame + 1) % WalkFrameCount;
+        }
+
+        // 每 tick 1/150 的概率开始眨眼：约 150/60 ≈ 2.5 秒一次
+        if (Main.rand.NextBool(150))
+            blinkTimer = 8;
     }
 }

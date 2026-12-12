@@ -30,11 +30,6 @@ Buffs: {
 		DisplayName: Determination
 		Description: Fatal damage won't kill you immediately. You die when the countdown ends.
 	}
-
-	CongyuPetBuff: {
-		DisplayName: Murasame
-		Description: You are holding the Scallion Fishball, so Murasame follows you
-	}
 }
 
 Projectiles: {
