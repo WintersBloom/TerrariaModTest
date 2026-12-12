@@ -79,8 +79,8 @@ public class CongyuPet : ModProjectile
         if (onHead)
         {
             // Player.Top：玩家碰撞箱顶部的中点。
-            // 再往上抬 30 像素 = 宠物中心的位置，这样它的脚正好踩在头顶上。
-            target = player.Top + new Vector2(0f, -30f);
+            // 再往上抬 36 像素 = 宠物中心的位置，这样它的脚正好踩在头顶上。
+            target = player.Top + new Vector2(0f, -36f);
         }
         else
         {
