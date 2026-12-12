@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.GameContent;                // TextureAssets
 using Terraria.ID;
 using Terraria.ModLoader;
+using OurMod.Content.Buffs;
 
 namespace OurMod.Content.Projectiles.Pets;
 
@@ -174,13 +175,37 @@ public class CongyuProjectile : ModProjectile
         return true;   // 返回 true，让原版继续画本体
     }
 
+    /// <summary>上「丛雨的愤怒」持续多久（tick），180 = 3 秒。</summary>
+    private const int AngryDuration = 180;
+
     /// <summary>
-    /// 命中敌怪时迸发绿色粒子。
+    /// 计算命中伤害前调用。目标已经带着「丛雨的愤怒」时，这次也按 1.15 倍算
+    /// （水弹是丛雨丸打出来的，算它的伤害）。
+    /// </summary>
+    public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
+    {
+        if (target.HasBuff(ModContent.BuffType<CongyuAngry>()))
+            modifiers.FinalDamage *= 1.15f;
+    }
+
+    /// <summary>
+    /// 命中敌怪时：给对方挂上「丛雨的愤怒」，再迸发绿色粒子。
     /// OnHitNPC 的签名在 1.4.4 带 NPC.HitInfo（命中信息）与 damageDone（实际造成的伤害）。
     /// </summary>
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        // AddBuff：给敌人加 buff，第二个参数是持续 tick 数（会刷新而不是叠加）
+        target.AddBuff(ModContent.BuffType<CongyuAngry>(), AngryDuration);
+
         SpawnGreenBurst(Projectile.Center, 14, 4f);
+    }
+
+    /// <summary>
+    /// PVP 命中玩家时同样挂 buff。OnHitPlayer 的参数里 pvp 表示是否 PVP 伤害。
+    /// </summary>
+    public override void OnHitPlayer(Player target, Player.HurtInfo info)
+    {
+        target.AddBuff(ModContent.BuffType<CongyuAngry>(), AngryDuration);
     }
 
     /// <summary>
