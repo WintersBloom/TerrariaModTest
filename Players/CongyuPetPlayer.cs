@@ -29,8 +29,8 @@ public class CongyuPetPlayer : ModPlayer
     /// <summary>每多少 tick 涨一层，600 tick = 10 秒。</summary>
     private const int StackInterval = 600;
 
-    /// <summary>受到攻击后的无敌时间，12 tick = 0.2 秒。</summary>
-    private const int ImmuneTicks = 12;
+    /// <summary>受到攻击后的无敌时间，30 tick = 0.5 秒（60 tick = 1 秒）。</summary>
+    private const int ImmuneTicks = 30;
 
     /// <summary>跟随状态下最终伤害的倍率（0.85 = 少受 15%）。</summary>
     private const float DamageResistMultiplier = 0.85f;
