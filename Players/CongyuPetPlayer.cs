@@ -21,8 +21,12 @@ public class CongyuPetPlayer : ModPlayer
         // Player.HeldItem：当前选中的物品栏物品（Item 是 struct，这里是副本，只读）
         if (Player.HeldItem.type == ModContent.ItemType<Congyuwan>())
         {
-            // 每 tick 续 2 tick：手持时 buff 一直不掉，放下武器约 2 tick 后过期，宠物随之消失
-            Player.AddBuff(ModContent.BuffType<CongyuPetBuff>(), 2);
+            // 续 300 tick（5 秒），不是 2 tick：
+            // AddBuff 内部规则是「已有 buff 且剩余时间 >= 传入时间就直接 return」，
+            // 所以只要剩余时间还够，它根本不会重复执行「获得 buff」的流程 → 不会每 tick 响一次。
+            // 放下武器后约 5 秒 buff 自然过期，宠物随之消失。
+            // quiet: true —— 明确禁止播放获得 buff 的音效。
+            Player.AddBuff(ModContent.BuffType<CongyuPetBuff>(), 300, quiet: true);
         }
     }
 }

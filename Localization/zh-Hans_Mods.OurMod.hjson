@@ -1,4 +1,4 @@
-﻿Items: {
+Items: {
 	OurSword: {
 		DisplayName: 我们的剑
 		Tooltip: 一把用铁和木头拼起来的入门剑
@@ -42,8 +42,8 @@ Projectiles: {
 	RadianceLightBall.DisplayName: 辐光的光球
 	JoustingLanceProjectile.DisplayName: 骑枪的弹幕
 	StarBossStar.DisplayName: 大星星的小星星
-	CongyuPet.DisplayName: 丛雨
 	// StarWarning.DisplayName: Star Warning
+	CongyuPet.DisplayName: 丛雨
 }
 
 NPCs.StarBoss.DisplayName: 超级大星星星星

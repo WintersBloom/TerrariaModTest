@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using OurMod.Content.Buffs;
+using OurMod.Content.Items.Weapons;
 
 namespace OurMod.Content.Projectiles.Pets;
 
@@ -46,8 +47,11 @@ public class CongyuPet : ModProjectile
     {
         Player player = Owner;
 
-        // 1) 没有宠物 buff 就消失（放下葱鱼丸 → buff 过期 → 这里杀掉自己）
-        if (!player.HasBuff(ModContent.BuffType<CongyuPetBuff>()))
+        // 1) 只认「手里拿着葱鱼丸」这一个条件：
+        //    拿着 → 一定活着；放下 → 立刻 Kill。
+        //    buff 的 Update 里也加了同样的手持判断，宠物死后不会被立刻重建，所以不会来回闪。
+        bool holding = player.HeldItem.type == ModContent.ItemType<Congyuwan>();
+        if (!holding)
         {
             Projectile.Kill();
             return;
@@ -74,13 +78,14 @@ public class CongyuPet : ModProjectile
                 Projectile.velocity = toTarget * 0.01f * 14f;   // 0.01 × 距离 × 速度系数，越远跑越快
         }
 
-        // 3) 转向：离玩家近就跟玩家朝向，离得远就看往哪飞
+        // 3) 转向。贴图是「正面」的，spriteDirection 只决定要不要水平镜像；
+        //    用户反馈默认值下左右是反的，所以这里统一取反。
         if (dist <= 100f)
-            Projectile.spriteDirection = player.direction;
+            Projectile.spriteDirection = -player.direction;
         else if (Projectile.velocity.X > 0.25f)
-            Projectile.spriteDirection = 1;
-        else if (Projectile.velocity.X < -0.25f)
             Projectile.spriteDirection = -1;
+        else if (Projectile.velocity.X < -0.25f)
+            Projectile.spriteDirection = 1;
 
         // 4) 帧动画：每 8 tick 换一帧，5 帧循环
         if (++Projectile.frameCounter >= 8)
@@ -89,7 +94,7 @@ public class CongyuPet : ModProjectile
             Projectile.frame = (Projectile.frame + 1) % Main.projFrames[Type];
         }
 
-        // 5) 轻微摇摆（跟着水平速度晃一点，看起来在飘）
-        Projectile.rotation = Projectile.velocity.X * 0.015f;
+        // 5) 贴图是正面站姿，不加旋转摇摆（转了会像摔倒），固定 0
+        Projectile.rotation = 0f;
     }
 }

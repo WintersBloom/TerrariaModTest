@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using OurMod.Content.Items.Weapons;
 using OurMod.Content.Projectiles.Pets;
 
 namespace OurMod.Content.Buffs;
@@ -19,13 +20,18 @@ public class CongyuPetBuff : ModBuff
     }
 
     /// <summary>
-    /// 每 tick 调用。这里负责「buff 在身上、但宠物没生成」时补生成一只。
+    /// 每 tick 调用。负责「手里拿着葱鱼丸、但宠物不在场」时补生成一只。
     /// ref int buffIndex：当前 buff 在这个玩家 buff 数组里的下标。
     /// </summary>
     public override void Update(Player player, ref int buffIndex)
     {
-        // 注意：这里故意不写 player.buffTime[buffIndex] = 18000;
-        // 因为「手持才召唤」要求放下武器后 buff 自然过期，时间由 CongyuPetPlayer 每 tick 续 2 tick。
+        // 这里故意不写 player.buffTime[buffIndex] = 18000;
+        // 因为「手持才召唤」要求放下武器后 buff 自然过期，时间由 CongyuPetPlayer 每 tick 续。
+
+        // 放下武器就不再补生成：否则宠物刚被 Kill，这里又立刻造一只，会来回闪、音响个不停
+        if (player.HeldItem.type != ModContent.ItemType<Congyuwan>())
+            return;
+
         int petType = ModContent.ProjectileType<CongyuPet>();   // ProjectileType<T>()：拿泛型类型对应的 int ID
         if (player.ownedProjectileCounts[petType] <= 0 && player.whoAmI == Main.myPlayer)
         {
