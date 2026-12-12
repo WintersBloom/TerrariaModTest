@@ -35,6 +35,11 @@ Buffs: {
 		DisplayName: 丛雨的愤怒
 		Description: 你让丛雨很生气
 	}
+
+	CongyuProtect: {
+		DisplayName: 丛雨的守护
+		Description: 丛雨在你身边绕圈，替你挡下伤害\n受到攻击时消耗一层并获得短暂无敌
+	}
 }
 
 Projectiles: {
@@ -45,6 +50,7 @@ Projectiles: {
 	// StarWarning.DisplayName: Star Warning
 	CongyuPet.DisplayName: 丛雨
 	CongyuProjectile.DisplayName: 丛雨水弹
+	CongyuProtectOrb.DisplayName: 丛雨的守护
 }
 
 NPCs.StarBoss.DisplayName: 超级大星星星星

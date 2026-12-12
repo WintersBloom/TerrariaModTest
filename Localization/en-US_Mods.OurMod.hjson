@@ -35,6 +35,11 @@ Buffs: {
 		DisplayName: Murasame's Wrath
 		Description: You made Murasame very angry
 	}
+
+	CongyuProtect: {
+		DisplayName: Murasame's Ward
+		Description: Murasame circles around you and takes a hit for you\nLoses one layer and grants brief invincibility when you are struck
+	}
 }
 
 Projectiles: {
@@ -45,6 +50,7 @@ Projectiles: {
 	StarWarning.DisplayName: Star Warning
 	CongyuPet.DisplayName: Murasame
 	CongyuProjectile.DisplayName: Murasame Water Ball
+	CongyuProtectOrb.DisplayName: Murasame's Ward
 }
 
 NPCs.StarBoss.DisplayName: Star Boss

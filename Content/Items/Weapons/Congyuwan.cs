@@ -48,6 +48,10 @@ public class Congyuwan : ModItem
             var mp = player.GetModPlayer<CongyuPetPlayer>();
             mp.OnHead = !mp.OnHead;       // 在「跟着跑」和「骑头顶」之间切换
 
+            // 骑到头顶时收掉护盾（层数、buff、绕圈的分身全部清空）
+            if (mp.OnHead)
+                mp.ClearProtect();
+
             // 清掉挥动动画，并压一个 30 tick 的冷却，
             // 否则按住右键会每 20 tick 又切一次，看起来像抽搐。
             player.itemAnimation = 0;
