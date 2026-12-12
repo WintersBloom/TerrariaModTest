@@ -205,7 +205,7 @@ public class CongyuPetPlayer : ModPlayer
     /// 修改受到的伤害：只要丛雨在跟随，最终伤害固定 ×0.85（少受 15%）。
     /// ModifyHurt：在扣血之前、所有伤害加成算完之后调用。
     /// 注意这里不能把伤害乘成 0——文档明确写了「玩家至少受 1 点伤害」，
-    /// 真正免伤要走 ImmuneTo。
+    /// 真正免伤要走 ConsumableDodge。
     /// </summary>
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
@@ -214,22 +214,18 @@ public class CongyuPetPlayer : ModPlayer
     }
 
     /// <summary>
-    /// 完全免伤钩子：返回 true = 这一次伤害整条忽略，连 1 点都不掉。
-    /// 有护盾层数时用它顶掉这一次攻击，同时碎掉一层。
-    /// 减益 / 环境伤害（中毒、着火、摔落、溺水）不消耗层数。
+    /// 消耗型闪避：这一次最终伤害 ≥ 生命上限的 1/4 时，碎掉一层护盾顶掉这次伤害。
+    /// ConsumableDodge 能拿到 HurtInfo（含已经算完的最终伤害 info.Damage），
+    /// 这是唯一能「按伤害大小」判断免不免的钩子——ImmuneTo 跑在最前面，拿不到伤害数值。
+    /// 返回 true 后原版直接 return 0，不掉血、不触发 OnHurt。
     /// </summary>
-    public override bool ImmuneTo(PlayerDeathReason damageSource, int cooldownCounter, bool dodgeable)
+    public override bool ConsumableDodge(Player.HurtInfo info)
     {
         if (ProtectStacks <= 0 || !IsFollowing)
             return false;
 
-        // 已经在无敌帧里：这一次本来就不会掉血，不该白耗一层
-        if (Player.immune)
-            return false;
-
-        // DamageSource.SourceOtherIndex：PlayerDeathReason 里记录「非生物来源」的编号。
-        // >= 0 基本就是减益或环境伤害。
-        if (damageSource != null && damageSource.SourceOtherIndex >= 0)
+        // 阈值：生命上限的 1/4（statLifeMax2 是算上装备/药水/buff 之后的有效上限）
+        if (info.Damage < Player.statLifeMax2 / 4)
             return false;
 
         BreakOneLayer();
