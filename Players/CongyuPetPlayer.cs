@@ -261,9 +261,18 @@ public class CongyuPetPlayer : ModPlayer
         ProtectStacks--;
         stackTimer = 0;
 
-        // 无敌帧：immune = true 期间不再受伤，immuneTime 是剩余 tick 数（12 tick = 0.2 秒）
+        // 无敌：immune 只对「普通伤害」（cooldownCounter = -1）有效，
+        // 岩浆、方块接触这类持续伤害走的是 hurtCooldowns[]，必须两个都设，否则下一 tick 立刻又打进来。
+        // hurtCooldowns 是 int[5]（Player.cs:3556），索引对应：
+        //   0 = 方块接触（岩浆块 TouchDamageImmediate）
+        //   1 = 鞭子
+        //   2 = Boss
+        //   3 = 神庙
+        //   4 = 岩浆浸泡（lavaWet）
         Player.immune = true;
         Player.immuneTime = ImmuneTicks;
+        for (int i = 0; i < Player.hurtCooldowns.Length; i++)
+            Player.hurtCooldowns[i] = ImmuneTicks;
 
         // 混乱之脑同款闪避残影：这个计数器 > 0 时，原版绘制会自动在玩家周围
         // 转一圈画出 6 个玩家自己的幻影（只在 300→270 这 30 tick 内可见，约 0.5 秒）。
