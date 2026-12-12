@@ -30,6 +30,11 @@ Buffs: {
 		DisplayName: Determination
 		Description: Fatal damage won't kill you immediately. You die when the countdown ends.
 	}
+
+	CongyuAngry: {
+		DisplayName: Murasame's Wrath
+		Description: You made Murasame very angry
+	}
 }
 
 Projectiles: {

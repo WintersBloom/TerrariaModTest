@@ -1,6 +1,7 @@
 ﻿using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using OurMod.Content.Buffs;
 using OurMod.Players;
 
 namespace OurMod.Content.Items.Weapons;
@@ -55,5 +56,20 @@ public class Congyuwan : ModItem
         }
 
         return null;   // 左键：照常挥剑
+    }
+
+    /// <summary>
+    /// 计算对一个敌怪的最终伤害时调用（在扣血之前）。
+    /// 目标身上有「丛雨的愤怒」就把最终伤害乘 1.15。
+    /// </summary>
+    public override void ModifyHitNPC(Player player, NPC target, ref NPC.HitModifiers modifiers)
+    {
+        // HasBuff(int)：NPC 身上有没有指定 buff；ModContent.BuffType<T>() 把类型转成 buff 的整数 ID
+        if (target.HasBuff(ModContent.BuffType<CongyuAngry>()))
+        {
+            // FinalDamage：伤害结算链里的最后一步乘数，在这里改最保险
+            // （前面的攻击力、暴击、防御都算完，直接放大结果）
+            modifiers.FinalDamage *= 1.15f;
+        }
     }
 }

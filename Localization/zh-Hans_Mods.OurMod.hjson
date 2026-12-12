@@ -30,6 +30,11 @@ Buffs: {
 		DisplayName: 决心
 		Description: 你现在充满了决心
 	}
+
+	CongyuAngry: {
+		DisplayName: 丛雨的愤怒
+		Description: 你让丛雨很生气
+	}
 }
 
 Projectiles: {

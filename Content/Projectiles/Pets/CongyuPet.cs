@@ -172,7 +172,7 @@ public class CongyuPet : ModProjectile
         direction.Normalize();
 
         // 伤害直接用武器当前的面板值（已含前缀、饰品、buff 加成），所以和玩家自己砍出去一致
-        int damage = player.GetWeaponDamage(weapon);
+        int damage = player.GetWeaponDamage(weapon)/4;
         float knockBack = weapon.knockBack;
 
         Projectile.NewProjectile(
