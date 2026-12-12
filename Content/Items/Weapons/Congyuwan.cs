@@ -72,4 +72,13 @@ public class Congyuwan : ModItem
             modifiers.FinalDamage *= 1.15f;
         }
     }
+
+    /// <summary>
+    /// PVP 打玩家时的伤害倍率。逻辑同上，只是目标类型换成 Player。
+    /// </summary>
+    public override void ModifyHitPvp(Player player, Player target, ref Player.HurtModifiers modifiers)
+    {
+        if (target.HasBuff(ModContent.BuffType<CongyuAngry>()))
+            modifiers.FinalDamage *= 1.15f;
+    }
 }
