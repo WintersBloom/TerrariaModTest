@@ -20,10 +20,10 @@ public class CongyuProjectile : ModProjectile
     private const float MaxDistance = 600f;
 
     /// <summary>每 tick 追加的速度（像素/帧）。</summary>
-    private const float Acceleration = 3f;
+    private const float Acceleration = 1.6f;
 
     /// <summary>速度上限（像素/帧）。</summary>
-    private const float MaxSpeed = 22f;
+    private const float MaxSpeed = 11f;
 
     /// <summary>三帧动画每帧停留多少 tick。</summary>
     private const int FrameDuration = 5;
@@ -66,8 +66,8 @@ public class CongyuProjectile : ModProjectile
             Projectile.frame = (Projectile.frame + 1) % Main.projFrames[Type];
         }
 
-        // 朝向：让贴图朝着飞行方向转（弹幕本身就是一团水，转着飞更有生气）
-        Projectile.rotation += 0.15f;
+        // 不旋转：贴图是一团正面朝向的水，转起来反而像螺旋桨
+        Projectile.rotation = 0f;
 
         if (Projectile.ai[0] <= LaunchDelay)
             return;   // 出手瞬间先直飞
