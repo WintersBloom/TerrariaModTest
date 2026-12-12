@@ -202,6 +202,18 @@ public class CongyuPetPlayer : ModPlayer
     }
 
     /// <summary>
+    /// 每 tick 最开头调用（在原版把所有状态重置成 false 之后）。
+    /// 原版在这里把 noKnockback 清成 false，所以 mod 想常驻免击退就得写在这里。
+    /// </summary>
+    public override void ResetEffects()
+    {
+        // 有护盾层数且丛雨在跟随时，完全免疫击退。
+        // noKnockback：true = 击退无效（钴盾 / 黑曜石盾用的就是这个字段）
+        if (ProtectStacks > 0 && IsFollowing)
+            Player.noKnockback = true;
+    }
+
+    /// <summary>
     /// 修改受到的伤害：只要丛雨在跟随，最终伤害固定 ×0.85（少受 15%）。
     /// ModifyHurt：在扣血之前、所有伤害加成算完之后调用。
     /// 注意这里不能把伤害乘成 0——文档明确写了「玩家至少受 1 点伤害」，
