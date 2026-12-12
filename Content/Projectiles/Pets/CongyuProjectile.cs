@@ -1,6 +1,8 @@
 ﻿using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;   // Texture2D、SpriteEffects
 using Terraria;
+using Terraria.GameContent;                // TextureAssets
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -39,9 +41,12 @@ public class CongyuProjectile : ModProjectile
     {
         Main.projFrames[Type] = 3;   // 贴图 24×72 = 竖排 3 帧，每帧 24×24
 
-        // TrailingMode：要不要让引擎记录历史位置（0 = 只记位置）
-        ProjectileID.Sets.TrailingMode[Type] = 0;
-        ProjectileID.Sets.TrailCacheLength[Type] = 10;
+        // TrailingMode：让引擎每 tick 记录历史位置/旋转。
+        // -1 = 不记录（默认）；0 = 只记 oldPos；2 = oldPos + oldRot + oldSpriteDirection
+        ProjectileID.Sets.TrailingMode[Type] = 2;
+
+        // TrailCacheLength：记录多少帧的历史（默认 10），拖尾长度就靠它
+        ProjectileID.Sets.TrailCacheLength[Type] = 14;
     }
 
     public override void SetDefaults()
@@ -123,6 +128,50 @@ public class CongyuProjectile : ModProjectile
         Projectile.velocity += direction * Acceleration;
         if (Projectile.velocity.Length() >= MaxSpeed)
             Projectile.velocity = Vector2.Normalize(Projectile.velocity) * MaxSpeed;
+    }
+
+    /// <summary>
+    /// 绘制。返回 true = 接着让原版画本体；我们在这里额外画一串历史残影当作拖尾。
+    /// PreDraw 在每帧绘制前调用，参数 lightColor 是当前格子的环境光照色。
+    /// </summary>
+    public override bool PreDraw(ref Color lightColor)
+    {
+        // TextureAssets.Projectile[Type]：本弹幕的贴图资源（在 Terraria.GameContent 命名空间）
+        Texture2D texture = TextureAssets.Projectile[Type].Value;
+
+        // Frame()：从多帧贴图里切出第 frame 帧（1 列、Main.projFrames[Type] 行）
+        Rectangle frame = texture.Frame(1, Main.projFrames[Type], 0, Projectile.frame);
+        Vector2 origin = frame.Size() / 2f;   // 以单帧中心为旋转/绘制原点
+
+        for (int i = Projectile.oldPos.Length - 1; i > 0; i--)
+        {
+            // 刚发射时 oldPos 后面几格还是零向量，跳过
+            if (Projectile.oldPos[i] == Vector2.Zero)
+                continue;
+
+            // progress：0 = 最旧的一格，1 = 最新的一格
+            float progress = 1f - (float)i / Projectile.oldPos.Length;
+
+            // 越旧越透明、越小；乘 0.45 让残影不会盖过本体
+            float alpha = 0.45f * progress * progress;
+            float scale = Projectile.scale * (0.35f + 0.65f * progress);
+
+            // oldPos 记录的是碰撞箱左上角，加上半个尺寸才是中心；再减屏幕偏移换算成屏幕坐标
+            Vector2 drawPos = Projectile.oldPos[i] + Projectile.Size / 2f - Main.screenPosition;
+
+            Main.EntitySpriteDraw(
+                texture,
+                drawPos,
+                frame,
+                Color.LimeGreen * alpha,   // 乘法染色：绿色半透明
+                Projectile.oldRot[i],
+                origin,
+                scale,
+                SpriteEffects.None,
+                0f);
+        }
+
+        return true;   // 返回 true，让原版继续画本体
     }
 
     /// <summary>
