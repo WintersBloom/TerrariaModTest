@@ -16,9 +16,6 @@ public class CongyuProtectOrb : ModProjectile
     /// <summary>漂浮的基准半径（像素），56 ≈ 3.5 格。</summary>
     private const float FloatRadius = 56f;
 
-    /// <summary>贴图朝向偏移（弧度）。这张图和丛雨水弹共用画法，左上 45° 是「朝前」。</summary>
-    private const float SpriteRotationOffset = MathHelper.Pi * 0.75f;
-
     public override void SetStaticDefaults()
     {
         Main.projFrames[Type] = 1;                       // 单帧贴图，不做动画
@@ -99,8 +96,8 @@ public class CongyuProtectOrb : ModProjectile
         // 插值跟过去，不要瞬移
         Projectile.Center = Vector2.Lerp(Projectile.Center, target, 0.16f);
 
-        // 朝向：始终面朝玩家外侧，翻转时也不难看
-        Projectile.rotation = (Projectile.Center - owner.Center).ToRotation() + SpriteRotationOffset;
+        // 朝向：三个分身都保持原图方向（rotation 0 = 贴图原样朝左上 45°），不做任何旋转
+        Projectile.rotation = 0f;
 
         // 绿色光照
         Lighting.AddLight(Projectile.Center, 0.12f, 0.5f, 0.22f);
