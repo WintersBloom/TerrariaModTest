@@ -39,6 +39,7 @@ Projectiles: {
 	StarBossStar.DisplayName: 大星星的小星星
 	// StarWarning.DisplayName: Star Warning
 	CongyuPet.DisplayName: 丛雨
+	CongyuProjectile.DisplayName: 丛雨水弹
 }
 
 NPCs.StarBoss.DisplayName: 超级大星星星星

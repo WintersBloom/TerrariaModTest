@@ -131,8 +131,96 @@ public class CongyuPet : ModProjectile
         // 4) 动画：头顶时不动，只眨眼；地面上循环前 3 帧走路
         UpdateAnimation(onHead);
 
-        // 5) 贴图是正面站姿，不加旋转摇摆（转了会像摔倒），固定 0
+        // 5) 骑在头顶时，替玩家向附近的敌怪射击
+        if (onHead)
+            TryShootAtEnemies(player);
+
+        // 6) 贴图是正面站姿，不加旋转摇摆（转了会像摔倒），固定 0
         Projectile.rotation = 0f;
+    }
+
+    /// <summary>距离下一次允许射击还剩多少 tick。</summary>
+    private int shootCooldown;
+
+    /// <summary>能打到的最大距离（像素），600 = 37 格半。</summary>
+    private const float ShootRange = 600f;
+
+    /// <summary>
+    /// 骑在头顶时的攻击逻辑：找到最近的敌怪就朝它射一发。
+    /// 射速跟玩家当前武器的近战攻速挂钩（攻击速度加成越大，间隔越短）。
+    /// </summary>
+    private void TryShootAtEnemies(Player player)
+    {
+        if (shootCooldown > 0)
+            shootCooldown--;
+
+        // 没在冷却里就继续往下走
+        if (shootCooldown > 0)
+            return;
+
+        Item weapon = player.HeldItem;
+        if (weapon.IsAir)
+            return;
+
+        NPC target = FindNearestEnemy(Projectile.Center, ShootRange);
+        if (target == null)
+            return;
+
+        Vector2 direction = target.Center - Projectile.Center;
+        if (direction == Vector2.Zero)
+            direction = Vector2.UnitX;
+        direction.Normalize();
+
+        // 伤害直接用武器当前的面板值（已含前缀、饰品、buff 加成），所以和玩家自己砍出去一致
+        int damage = player.GetWeaponDamage(weapon);
+        float knockBack = weapon.knockBack;
+
+        Projectile.NewProjectile(
+            Projectile.GetSource_FromThis(),   // 声明「这个弹幕由本弹幕产生」，用于死亡提示/统计
+            Projectile.Center,
+            direction * 10f,                   // 初速度
+            ModContent.ProjectileType<CongyuProjectile>(),
+            damage,
+            knockBack,
+            player.whoAmI);
+
+        // 冷却 = 武器基础使用间隔 ÷ 当前近战攻速倍率
+        // GetAttackSpeed：返回「攻速倍率」，1 = 原速，1.5 = 快 50%（间隔变成 2/3）
+        float attackSpeed = player.GetAttackSpeed(DamageClass.Melee);
+        if (attackSpeed <= 0.01f)
+            attackSpeed = 1f;
+
+        shootCooldown = Math.Max(4, (int)(weapon.useTime / attackSpeed));
+
+        // 出手时脚下冒一点绿光，提示「放出去了」
+        Lighting.AddLight(Projectile.Center, 0.2f, 0.6f, 0.25f);
+    }
+
+    /// <summary>
+    /// 在半径内找一个最近的、可攻击的敌怪。找不到返回 null。
+    /// </summary>
+    private static NPC FindNearestEnemy(Vector2 center, float maxDistance)
+    {
+        NPC best = null;
+        float bestDistance = maxDistance;
+
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+
+            // active：是否在场；friendly：友好生物（城镇 NPC、宠物）；dontTakeDamage：无敌
+            if (!npc.active || npc.friendly || npc.dontTakeDamage)
+                continue;
+
+            float distance = Vector2.Distance(center, npc.Center);
+            if (distance > bestDistance)
+                continue;
+
+            best = npc;
+            bestDistance = distance;
+        }
+
+        return best;
     }
 
     /// <summary>

@@ -39,6 +39,7 @@ Projectiles: {
 	StarBossStar.DisplayName: Star Boss Star
 	StarWarning.DisplayName: Star Warning
 	CongyuPet.DisplayName: Murasame
+	CongyuProjectile.DisplayName: Murasame Water Ball
 }
 
 NPCs.StarBoss.DisplayName: Star Boss
