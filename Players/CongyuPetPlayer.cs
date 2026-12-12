@@ -223,6 +223,10 @@ public class CongyuPetPlayer : ModPlayer
         if (ProtectStacks <= 0 || !IsFollowing)
             return false;
 
+        // 已经在无敌帧里：这一次本来就不会掉血，不该白耗一层
+        if (Player.immune)
+            return false;
+
         // DamageSource.SourceOtherIndex：PlayerDeathReason 里记录「非生物来源」的编号。
         // >= 0 基本就是减益或环境伤害。
         if (damageSource != null && damageSource.SourceOtherIndex >= 0)
@@ -260,6 +264,11 @@ public class CongyuPetPlayer : ModPlayer
         Player.immune = true;
         Player.immuneTime = ImmuneTicks;
 
+        // 混乱之脑同款闪避残影：这个计数器 > 0 时，原版绘制会自动在玩家周围
+        // 转一圈画出 6 个玩家自己的幻影（只在 300→270 这 30 tick 内可见，约 0.5 秒）。
+        // 幻影颜色跟随玩家装备，改不成绿色，所以下面再补一圈绿色粒子做「绿影」。
+        Player.brainOfConfusionDodgeAnimationCounter = 300;
+
         // 水晶碎裂声：SoundID.Item27 = 原版水晶方块被敲碎时的音效
         SoundEngine.PlaySound(SoundID.Item27 with { Volume = 0.85f, PitchVariance = 0.12f }, center);
 
@@ -272,6 +281,18 @@ public class CongyuPetPlayer : ModPlayer
                 newColor: Color.LimeGreen, Scale: Main.rand.NextFloat(1.0f, 1.5f));
             dust.noGravity = true;
             dust.fadeIn = 0.3f;   // fadeIn：原版用它做「逐渐显现再消失」的透明度曲线
+        }
+
+        // 再补一圈环绕玩家的绿色光点，和上面那 6 个原版幻影叠在一起，看着就是「绿色重影」
+        for (int i = 0; i < 6; i++)
+        {
+            float angle = MathHelper.TwoPi * i / 6f;
+            Vector2 pos = Player.Center + new Vector2(0f, 28f) + new Vector2(0f, 42f).RotatedBy(angle);
+            Dust dust = Dust.NewDustPerfect(pos, DustID.GreenFairy,
+                (pos - Player.Center) * 0.02f, Alpha: 90,
+                newColor: Color.LimeGreen, Scale: 1.5f);
+            dust.noGravity = true;
+            dust.fadeIn = 0.5f;
         }
 
         SyncProtectProjectiles();
