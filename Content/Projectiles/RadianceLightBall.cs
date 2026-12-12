@@ -1,5 +1,7 @@
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;   // BlendState：混合模式；SpriteBatch：绘制
 using Terraria;
+using Terraria.Graphics;                 // VertexStrip：把一串位置点编成一条三角形带，用来画拖尾
 using Terraria.ID;
 using Terraria.ModLoader;
 namespace OurMod.Content.Projectiles
@@ -20,6 +22,87 @@ namespace OurMod.Content.Projectiles
             Projectile.usesLocalNPCImmunity = true; // 开启局部无敌帧
             Projectile.localNPCHitCooldown = -1;    // -1局部无敌帧，对一个敌怪只能造成一次伤害（爆炸伤害独立计算）
         }
+
+        // SetStaticDefaults：注册时执行一次，设置"类型级别"的数据（拖尾记录模式这种整类共享的）
+        public override void SetStaticDefaults()
+        {
+            // TrailingMode：引擎要不要帮你记录历史位置
+            //   0 = 只记录位置（oldPos）；2 = 位置+旋转+朝向；-1 = 完全不记录
+            // 这里用 0：球体自己在自转（rotation += 0.2f），记录旋转会把拖尾拧成螺旋
+            ProjectileID.Sets.TrailingMode[Type] = 0;
+
+            // TrailCacheLength：记录多少个历史点，越大拖尾越长、越吃性能
+            ProjectileID.Sets.TrailCacheLength[Type] = 12;
+        }
+
+        // VertexStrip：原版画拖尾的专用工具，把 oldPos 里的一串点缝成一条有宽度的三角形带
+        // 用 static：多个弹幕共用一份；PrepareStrip 之后立刻 DrawTrail，同帧内是串行的，不会互相覆盖
+        private static readonly VertexStrip TrailStrip = new VertexStrip();
+
+        // 每个点的"切线方向"缓存，长度跟着 oldPos 走
+        private static float[] TrailRotation = new float[0];
+
+        // PreDraw：绘制前调用。返回 true = 让原版继续画本体；返回 false = 完全接管绘制
+        public override bool PreDraw(ref Color lightColor)
+        {
+            Vector2[] oldPos = Projectile.oldPos;
+
+            // 刚生成的第一帧还没有历史点，直接交给原版画
+            if (oldPos.Length < 2 || oldPos[1] == Vector2.Zero)
+                return true;
+
+            // 自己算每一点的切线方向：用"当前点指向更旧一点"的方向，
+            // 这样斜着飞的时候带子依然垂直于飞行方向，不会被拉歪
+            if (TrailRotation.Length != oldPos.Length)
+                TrailRotation = new float[oldPos.Length];
+
+            for (int i = 0; i < oldPos.Length; i++)
+            {
+                Vector2 dir;
+                if (i + 1 < oldPos.Length && oldPos[i + 1] != Vector2.Zero)
+                    dir = oldPos[i] - oldPos[i + 1];   // 指向更旧的那一点
+                else
+                    dir = Projectile.velocity;         // 最后一个点没有下一个，用当前速度兜底
+
+                TrailRotation[i] = dir.ToRotation();
+            }
+
+            // 切成"加法混合"：重叠处颜色相加变亮，原版所有发光弹幕都这么画
+            Main.spriteBatch.End();
+            Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, Main.DefaultSamplerState,
+                DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+
+            TrailStrip.PrepareStrip(
+                oldPos,             // 历史位置
+                TrailRotation,      // 每一点的切线
+                TrailColor,         // 每一点的颜色（回调函数）
+                TrailWidth,         // 每一点的半宽（回调函数）
+                -Main.screenPosition + Projectile.Size / 2f);   // 世界坐标 → 屏幕坐标
+
+            TrailStrip.DrawTrail();
+
+            // 立刻切回普通混合，否则本体和之后同屏的东西都会变成叠加发光
+            Main.spriteBatch.End();
+            Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState,
+                DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
+
+            return true;
+        }
+
+        // progress：0 = 最新一点（弹幕当前位置），1 = 最旧一点
+        private Color TrailColor(float progress)
+        {
+            // 白 → 暖金 渐变，再乘 (1 - progress) 让最旧的一端完全透明
+            Color hot = Color.Lerp(Color.White, new Color(255, 215, 90), progress);
+            return hot * (1f - progress);
+        }
+
+        // 返回的是"半宽"：写 22f 实际画出来是 44 像素宽
+        private float TrailWidth(float progress)
+        {
+            return MathHelper.Lerp(22f, 0f, progress);
+        }
+
         public override void AI()
         {
 

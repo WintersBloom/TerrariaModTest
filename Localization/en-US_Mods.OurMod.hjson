@@ -1,4 +1,4 @@
-Items: {
+﻿Items: {
 	OurSword: {
 		DisplayName: Our Sword
 		Tooltip: A starter sword made of iron and wood
@@ -11,7 +11,7 @@ Items: {
 
 	Congyuwan: {
 		DisplayName: Scallion Fishball
-		Tooltip: A stubborn little meatball
+		Tooltip: A stubborn little meatball\nHold it and Murasame will follow you
 	}
 
 	JoustingLance: {
@@ -30,6 +30,11 @@ Buffs: {
 		DisplayName: Determination
 		Description: Fatal damage won't kill you immediately. You die when the countdown ends.
 	}
+
+	CongyuPetBuff: {
+		DisplayName: Murasame
+		Description: You are holding the Scallion Fishball, so Murasame follows you
+	}
 }
 
 Projectiles: {
@@ -38,6 +43,7 @@ Projectiles: {
 	JoustingLanceProjectile.DisplayName: Jousting Lance Projectile
 	StarBossStar.DisplayName: Star Boss Star
 	StarWarning.DisplayName: Star Warning
+	CongyuPet.DisplayName: Murasame
 }
 
 NPCs.StarBoss.DisplayName: Star Boss

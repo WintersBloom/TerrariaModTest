@@ -1,4 +1,4 @@
-Items: {
+﻿Items: {
 	OurSword: {
 		DisplayName: 我们的剑
 		Tooltip: 一把用铁和木头拼起来的入门剑
@@ -11,7 +11,7 @@ Items: {
 
 	Congyuwan: {
 		DisplayName: 丛雨丸
-		Tooltip: 你是怎么把它拔出来的?
+		Tooltip: 你是怎么把它拔出来的?\n拿在手上时，丛雨会跟着你
 	}
 
 	JoustingLance: {
@@ -30,6 +30,11 @@ Buffs: {
 		DisplayName: 决心
 		Description: 你现在充满了决心
 	}
+
+	CongyuPetBuff: {
+		DisplayName: 丛雨
+		Description: 你把丛雨丸拿在手上，所以丛雨跟过来了
+	}
 }
 
 Projectiles: {
@@ -37,6 +42,7 @@ Projectiles: {
 	RadianceLightBall.DisplayName: 辐光的光球
 	JoustingLanceProjectile.DisplayName: 骑枪的弹幕
 	StarBossStar.DisplayName: 大星星的小星星
+	CongyuPet.DisplayName: 丛雨
 	// StarWarning.DisplayName: Star Warning
 }
 
