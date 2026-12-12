@@ -1,4 +1,5 @@
-﻿using Microsoft.Xna.Framework;
+﻿using System;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -67,31 +68,47 @@ public class CongyuPet : ModProjectile
 
         // 2) 跟着玩家跑：目标点 = 玩家中心 + 偏移（玩家朝左时偏移取反，宠物就换边）
         Projectile.tileCollide = false;
-        Vector2 target = player.MountedCenter + new Vector2(FollowOffsetX * player.direction, FollowOffsetY + player.gfxOffY);
+
+        // 注意：这里**不要**加 player.gfxOffY。
+        // gfxOffY 是玩家走路时上下颠的那几个像素，宠物每 tick 跟着它改目标点，
+        // 就会一直上下哆嗦——这就是「莫名其妙抖动」的第一来源。
+        Vector2 target = player.MountedCenter + new Vector2(FollowOffsetX * player.direction, FollowOffsetY);
 
         float dist = Vector2.Distance(Projectile.Center, target);
         if (dist > TeleportDistance)
         {
             Projectile.Center = target;   // 太远直接瞬移
             Projectile.velocity = Vector2.Zero;
+            dist = 0f;
         }
 
-        Vector2 toTarget = target - Projectile.Center;
-        if (toTarget != Vector2.Zero)
+        // 速度不是「每 tick 直接赋值」，而是朝期望速度插值，否则在目标点两侧会一帧正一帧反地抖
+        if (dist < 4f)
         {
-            if (toTarget.Length() < 1f)
-                Projectile.velocity = toTarget;                 // 贴脸了就轻轻靠过去
-            else
-                Projectile.velocity = toTarget * 0.01f * 14f;   // 0.01 × 距离 × 速度系数，越远跑越快
+            // 到点了：迅速刹住，别在目标点附近来回横跳
+            Projectile.velocity *= 0.5f;
+            if (Projectile.velocity.Length() < 0.1f)
+                Projectile.velocity = Vector2.Zero;
+        }
+        else
+        {
+            // 期望速度 = 单位方向 × 大小，大小随距离增长但封顶，避免远距离瞬移感
+            float speed = MathF.Min(dist * 0.12f, 14f);
+            Vector2 desired = Vector2.Normalize(target - Projectile.Center) * speed;
+            Projectile.velocity = Vector2.Lerp(Projectile.velocity, desired, 0.35f);   // 0.35 = 平滑系数，越小越软
         }
 
-        // 3) 转向。贴图是「正面」的，spriteDirection 只决定要不要水平镜像；
-        //    用户反馈默认值下左右是反的，所以这里统一取反。
-        if (dist <= 100f)
-            Projectile.spriteDirection = -player.direction;
-        else if (Projectile.velocity.X > 0.25f)
+        // 3) 转向。贴图是「正面」的，spriteDirection 只决定要不要水平镜像。
+        //    用两个不同的阈值（迟滞），避免 dist 在 100 附近来回跳时方向左右乱翻——这是抖动的第二个来源。
+        bool tooFar = dist > 140f;
+        if (!tooFar)
+        {
+            if (dist < 80f)
+                Projectile.spriteDirection = -player.direction;
+        }
+        else if (Projectile.velocity.X > 0.5f)
             Projectile.spriteDirection = -1;
-        else if (Projectile.velocity.X < -0.25f)
+        else if (Projectile.velocity.X < -0.5f)
             Projectile.spriteDirection = 1;
 
         // 4) 动画：平时循环前 3 帧走路；每隔一会儿随机眨一次眼（播后 2 帧）
