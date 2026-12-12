@@ -214,7 +214,9 @@ public class CongyuPetPlayer : ModPlayer
     }
 
     /// <summary>
-    /// 消耗型闪避：这一次最终伤害 ≥ 生命上限的 1/4 时，碎掉一层护盾顶掉这次伤害。
+    /// 消耗型闪避：满足下面任一条件时碎掉一层护盾、顶掉这次伤害：
+    ///   1) 最终伤害 ≥ 生命上限的 1/4
+    ///   2) 最终伤害 ≥ 当前生命值（这一下会打死人）
     /// ConsumableDodge 能拿到 HurtInfo（含已经算完的最终伤害 info.Damage），
     /// 这是唯一能「按伤害大小」判断免不免的钩子——ImmuneTo 跑在最前面，拿不到伤害数值。
     /// 返回 true 后原版直接 return 0，不掉血、不触发 OnHurt。
@@ -224,8 +226,11 @@ public class CongyuPetPlayer : ModPlayer
         if (ProtectStacks <= 0 || !IsFollowing)
             return false;
 
-        // 阈值：生命上限的 1/4（statLifeMax2 是算上装备/药水/buff 之后的有效上限）
-        if (info.Damage < Player.statLifeMax2 / 4)
+        // statLifeMax2 是算上装备/药水/buff 之后的有效上限；statLife 是当前血量
+        bool tooBig = info.Damage >= Player.statLifeMax2 / 4;
+        bool lethal = info.Damage >= Player.statLife;
+
+        if (!tooBig && !lethal)
             return false;
 
         BreakOneLayer();
