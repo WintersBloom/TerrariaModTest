@@ -57,10 +57,19 @@ public class CongyuPetPlayer : ModPlayer
         if (Player.whoAmI != Main.myPlayer)
             return;
 
+        // ---- 骑到头顶：这是唯一会「彻底清空」护盾的操作 ----
+        if (OnHead)
+        {
+            ClearProtect();
+            return;
+        }
+
+        // ---- 没拿丛雨丸：只收掉视觉，层数保留 ----
+        // 切一下物品就把层数清零太坑，所以这里和 ClearProtect 分开：
+        // 弹幕和 buff 图标消失，但 ProtectStacks 原样留着重回来。
         if (!IsFollowing)
         {
-            // 没拿丛雨丸 / 已经骑到头顶 → 收掉护盾
-            ClearProtect();
+            RemoveOrbVisuals();
             return;
         }
 
@@ -88,6 +97,9 @@ public class CongyuPetPlayer : ModPlayer
                 Player.AddBuff(buffType, 36000, quiet: true);
             }
         }
+
+        // 切回丛雨丸的那一帧，把存着的层数重新变成看得见的弹幕
+        SyncProtectProjectiles();
     }
 
     /// <summary>生成丛雨本体（如果还没有）。</summary>
@@ -141,14 +153,40 @@ public class CongyuPetPlayer : ModPlayer
     }
 
     /// <summary>
-    /// 清空护盾：层数归零、移除 buff、杀掉所有护盾弹幕。
-    /// 由 Congyuwan 切到头顶模式时调用，也在离开跟随状态时调用。
+    /// 只移除「看得见」的部分：护盾弹幕 + buff 图标。
+    /// ProtectStacks 原样保留，切回丛雨丸时会立刻变回对应的弹幕数量。
+    /// </summary>
+    private void RemoveOrbVisuals()
+    {
+        int buffType = ModContent.BuffType<CongyuProtect>();
+        if (Player.FindBuffIndex(buffType) >= 0)
+            Player.ClearBuff(buffType);
+
+        // ownedProjectileCounts：玩家名下的弹幕计数，O(1)，用它先短路避免每 tick 扫全表
+        int protectType = ModContent.ProjectileType<CongyuProtectOrb>();
+        if (Player.ownedProjectileCounts[protectType] > 0)
+            KillOrbs();
+    }
+
+    /// <summary>杀掉这名玩家身上所有的护盾分身。</summary>
+    private void KillOrbs()
+    {
+        int protectType = ModContent.ProjectileType<CongyuProtectOrb>();
+
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (p.active && p.owner == Player.whoAmI && p.type == protectType)
+                p.Kill();
+        }
+    }
+
+    /// <summary>
+    /// 彻底清空护盾：层数归零、移除 buff、杀掉所有护盾弹幕。
+    /// 由「骑到头顶」和「复活」调用。切物品走 RemoveOrbVisuals，不动层数。
     /// </summary>
     public void ClearProtect()
     {
-        if (ProtectStacks == 0 && stackTimer == 0)
-            return;
-
         ProtectStacks = 0;
         stackTimer = 0;
 
@@ -156,7 +194,9 @@ public class CongyuPetPlayer : ModPlayer
         if (Player.FindBuffIndex(buffType) >= 0)
             Player.ClearBuff(buffType);
 
-        SyncProtectProjectiles();
+        int protectType = ModContent.ProjectileType<CongyuProtectOrb>();
+        if (Player.ownedProjectileCounts[protectType] > 0)
+            KillOrbs();
     }
 
     /// <summary>
@@ -165,7 +205,7 @@ public class CongyuPetPlayer : ModPlayer
     /// </summary>
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
-        if (ProtectStacks > 0 && !OnHead)
+        if (ProtectStacks > 0 && IsFollowing)
             modifiers.FinalDamage *= DamageResistMultiplier;
     }
 
@@ -175,7 +215,7 @@ public class CongyuPetPlayer : ModPlayer
     /// </summary>
     public override void OnHurt(Player.HurtInfo info)
     {
-        if (ProtectStacks <= 0 || OnHead)
+        if (ProtectStacks <= 0 || !IsFollowing)
             return;
 
         // DamageSource.SourceOtherIndex：PlayerDeathReason 里记录「非生物来源」的编号。
