@@ -1,4 +1,4 @@
-﻿Items: {
+Items: {
 	OurSword: {
 		DisplayName: 我们的剑
 		Tooltip: 一把用铁和木头拼起来的入门剑
@@ -22,6 +22,11 @@
 	StarBossSummon: {
 		DisplayName: 星星BOSS召唤物
 		Tooltip: 这会招来天外飞星
+	}
+
+	ShieldTest: {
+		// Tooltip: ""
+		// DisplayName: Shield Test
 	}
 }
 

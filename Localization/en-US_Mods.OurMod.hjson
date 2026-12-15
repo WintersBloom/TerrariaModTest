@@ -1,4 +1,4 @@
-﻿Items: {
+Items: {
 	OurSword: {
 		DisplayName: Our Sword
 		Tooltip: A starter sword made of iron and wood
@@ -22,6 +22,11 @@
 	StarBossSummon: {
 		DisplayName: Star Boss Summon
 		Tooltip: ""
+	}
+
+	ShieldTest: {
+		Tooltip: ""
+		DisplayName: Shield Test
 	}
 }
 

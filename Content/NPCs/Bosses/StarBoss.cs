@@ -244,7 +244,7 @@ namespace OurMod.Content.NPCs.Bosses
             );
         }
         private Vector2 RushDirection;      //用于储存冲撞的方向
-        private static readonly SoundStyle RushSound = new SoundStyle("OurMod/Content/DustsAndSounds/EoC_Expert_Roar"); //下载的原版克苏鲁二阶段冲刺音效，因为不知道内置的名字是什么（
+        private static readonly SoundStyle RushSound = new SoundStyle("OurMod/Content/Sounds/EoC_Expert_Roar"); //下载的原版克苏鲁二阶段冲刺音效，因为不知道内置的名字是什么（
         private void rush(int times, float DelayTime, float RushVelocity){
             NPC.ai[0]++;
             NPC.rotation-=0.2f;

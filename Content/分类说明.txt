@@ -8,6 +8,7 @@ Dusts    		所有自定义粒子
 Sounds  		所有自定义音频
 UI                  	自定义界面元素
 Assets              其他资源（着色器、字体等）
+Others		其它不好分类的但也不适合放进Assets的内容
 
 
 Items细分：
